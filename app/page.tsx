@@ -90,12 +90,12 @@ export default function Home() {
           className="flex items-center gap-3"
         >
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18a66b] text-xs font-black text-white shadow-sm">
-            BF
+            RR
           </div>
 
           <div className="text-left">
             <p className="text-sm font-black tracking-tight text-gray-950">
-              RAFA REPARA
+              RAFA
             </p>
 
             <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-gray-400">
@@ -139,7 +139,7 @@ export default function Home() {
 
               <div className="text-left">
                 <p className="text-lg font-black tracking-tight">
-                  RAFA REPARA
+                  RAFA
                 </p>
 
                 <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-white/40">
@@ -727,7 +727,7 @@ export default function Home() {
             {/* FOOTER */}
             <div className="py-8 text-center">
               <p className="text-[11px] font-medium text-gray-400">
-                RAFA REPARA
+                RAFA
               </p>
 
               <p className="mt-1 text-[10px] text-gray-300">
