@@ -43,6 +43,7 @@ export default function Home() {
   const [ordenes, setOrdenes] = useState<any[]>([]);
   const [cargandoReparaciones, setCargandoReparaciones] = useState(true);
   const [notificacionesPendientes, setNotificacionesPendientes] = useState(0);
+  const [notificacionesChat, setNotificacionesChat] = useState<any[]>([]);
 
   useEffect(() => {
     const cargarReparaciones = async () => {
@@ -76,11 +77,20 @@ export default function Home() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!activo || !user) return;
       const actualizar = async () => {
-        const { count } = await supabase.from("notificaciones_tecnico").select("id", { count: "exact", head: true }).eq("tecnico_id", user.id).eq("leida", false);
-        if (activo) setNotificacionesPendientes(count || 0);
+        const [{ count }, { data: avisos }] = await Promise.all([
+          supabase.from("notificaciones_tecnico").select("id", { count: "exact", head: true }).eq("tecnico_id", user.id).eq("leida", false),
+          supabase.from("notificaciones_orden").select("id,orden_id,texto,created_at,leida").eq("usuario_id", user.id).eq("leida", false).order("created_at", { ascending: false }).limit(8)
+        ]);
+        if (activo) {
+          setNotificacionesPendientes(count || 0);
+          setNotificacionesChat(avisos || []);
+        }
       };
       await actualizar();
-      canal = supabase.channel("campana-tecnico-" + user.id).on("postgres_changes", { event: "*", schema: "public", table: "notificaciones_tecnico", filter: "tecnico_id=eq." + user.id }, actualizar).subscribe();
+      canal = supabase.channel("campana-usuario-" + user.id)
+        .on("postgres_changes", { event: "*", schema: "public", table: "notificaciones_tecnico", filter: "tecnico_id=eq." + user.id }, actualizar)
+        .on("postgres_changes", { event: "*", schema: "public", table: "notificaciones_orden", filter: "usuario_id=eq." + user.id }, actualizar)
+        .subscribe();
     })();
     return () => { activo = false; if (canal) void supabase.removeChannel(canal); };
   }, []);
@@ -370,12 +380,12 @@ export default function Home() {
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => { setNotificacionesAbiertas(false); irA(rol === "TECNICO" ? "/mis-reparaciones" : "/reparaciones"); }}
+                  onClick={() => setNotificacionesAbiertas(!notificacionesAbiertas)}
                   className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white transition hover:border-gray-300 hover:bg-gray-50 active:scale-95"
                 >
                   <Bell size={18} />
 
-                  {notificacionesPendientes > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-black text-white">{notificacionesPendientes > 9 ? "9+" : notificacionesPendientes}</span>}
+                  {(notificacionesPendientes + notificacionesChat.length) > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-black text-white">{(notificacionesPendientes + notificacionesChat.length) > 9 ? "9+" : notificacionesPendientes + notificacionesChat.length}</span>}
                 </button>
 
                 {notificacionesAbiertas && (
@@ -390,17 +400,21 @@ export default function Home() {
                       </p>
                     </div>
 
-                    <div className="p-5 text-center">
-                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100">
-                        <Bell
-                          size={18}
-                          className="text-gray-400"
-                        />
-                      </div>
-
-                      <p className="mt-3 text-xs font-semibold text-gray-700">
-                        No tienes notificaciones
-                      </p>
+                    <div className="max-h-80 overflow-y-auto">
+                      {notificacionesChat.length ? notificacionesChat.map((aviso) => (
+                        <button key={aviso.id} type="button" onClick={async () => {
+                          await supabase.from("notificaciones_orden").update({ leida: true }).eq("id", aviso.id).eq("usuario_id", (await supabase.auth.getUser()).data.user?.id || "");
+                          setNotificacionesAbiertas(false);
+                          router.push("/reparaciones/" + aviso.orden_id);
+                        }} className="block w-full border-b border-gray-100 px-4 py-3 text-left transition hover:bg-green-50">
+                          <span className="block text-xs font-bold text-gray-800">Orden #{aviso.orden_id}</span>
+                          <span className="mt-1 block text-xs leading-5 text-gray-600">{aviso.texto}</span>
+                          <span className="mt-1 block text-[10px] text-gray-400">{new Date(aviso.created_at).toLocaleString("es-AR")}</span>
+                        </button>
+                      )) : <div className="p-5 text-center">
+                        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100"><Bell size={18} className="text-gray-400"/></div>
+                        <p className="mt-3 text-xs font-semibold text-gray-700">No tienes notificaciones nuevas</p>
+                      </div>}
                     </div>
                   </div>
                 )}
