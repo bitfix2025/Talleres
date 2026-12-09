@@ -201,7 +201,7 @@ export default function ReparacionDetallePage(){
         </div>
       </section>}
       <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="grid gap-4 md:grid-cols-2>
+        <div className="grid gap-4 md:grid-cols-2">
           <div><p className="text-xs font-bold uppercase text-gray-400">Cliente</p><p className="mt-1 text-lg font-bold">{orden.cliente?.nombre||"Sin nombre"}</p><p className="text-sm text-gray-500">{orden.cliente?.telefono||"Sin teléfono"}</p></div>
           <div><p className="text-xs font-bold uppercase text-gray-400">Equipo</p><p className="mt-1 text-lg font-bold">{[orden.equipo?.marca,orden.equipo?.modelo].filter(Boolean).join(" ")||"Sin equipo"}</p><p className="text-sm text-gray-500">IMEI: {orden.equipo?.imei||"-"} · Batería: {orden.equipo?.bateria_porcentaje!=null?orden.equipo.bateria_porcentaje+"%":"-"}</p></div>
         </div>
@@ -219,8 +219,8 @@ export default function ReparacionDetallePage(){
           <div className="grid gap-4 md:grid-cols-[1fr_250px]"><div><label className="text-xs font-bold uppercase text-gray-400">Mano de obra</label><input type="number" min="0" step=".01" value={manoObra} onChange={e=>setManoObra(e.target.value)} className="mt-2 h-11 w-full rounded-xl border px-4"/></div><div className="rounded-2xl bg-gradient-to-br from-[#14532d] to-[#16a34a] p-5 text-white shadow-sm"><p className="text-xs text-gray-400">TOTAL</p><p className="text-3xl font-bold">{dinero(total)}</p></div></div>
           <div className="flex justify-end"><button disabled={guardando} onClick={()=>guardarPresupuesto(true)} className="rounded-xl bg-[#16a34a] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#15803d]">Guardar y enviar aprobación <ArrowRight size={16} className="inline ml-1"/></button></div>
         </div>}
-      </section>
-      <section id="cobros" className="scroll-mt-5 rounded-2xl border border-gray-200 bg-white shadow-sm">
+      </section>}
+      {!esTecnico&&<section id="cobros" className="scroll-mt-5 rounded-2xl border border-gray-200 bg-white shadow-sm">
         <div className="flex items-center justify-between p-6"><div><div className="mb-2 inline-flex rounded-full bg-blue-50 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-blue-700">Paso 3</div><h2 className="text-xl font-black">Cobro de la reparación</h2><p className="text-sm text-gray-500">Registrá señas, pagos parciales o el pago total.</p></div><CreditCard className="text-blue-600" size={25}/></div>
         <div className="border-t p-6">
           <div className="grid gap-3 sm:grid-cols-3">
@@ -237,14 +237,12 @@ export default function ReparacionDetallePage(){
           </div>}
           {pagos.length>0&&<div className="mt-5 overflow-hidden rounded-xl border"><div className="grid grid-cols-[1fr_130px_130px] bg-gray-50 px-4 py-3 text-xs font-bold uppercase text-gray-400"><span>Fecha</span><span>Método</span><span className="text-right">Monto</span></div>{pagos.map(p=><div key={p.id} className="grid grid-cols-[1fr_130px_130px] border-t px-4 py-3 text-sm"><span>{fecha(p.created_at)}</span><span className="font-semibold">{p.metodo_pago}</span><span className="text-right font-black">{dinero(p.monto)}</span></div>)}</div>}
         </div>
-      </section>
+      </section>}
 
       {!esTecnico&&<section id="reparacion" className="scroll-mt-5 rounded-2xl border border-gray-200 bg-white shadow-sm">
         <button onClick={()=>setSeccion(seccion==="reparacion"?"diagnostico":"reparacion")} className="flex w-full items-center justify-between p-6 text-left"><div><div className="mb-2 inline-flex rounded-full bg-green-50 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-[#15803d]">Paso 3</div><h2 className="text-xl font-black">Reparación y entrega</h2><p className="text-sm text-gray-500">Cuando el presupuesto esté aprobado, continuás desde acá.</p></div>{seccion==="reparacion"?<ChevronUp/>:<ChevronDown/>}</button>
         {seccion==="reparacion"&&<div className="border-t p-6"><div className="grid gap-3 md:grid-cols-3"><button onClick={()=>router.push(`/reparaciones/${orden.id}/checklist`)} className="rounded-xl border border-gray-200 bg-white p-4 text-left font-bold shadow-sm hover:border-[#16a34a] hover:bg-green-50/40">Checklist</button><button onClick={()=>router.push(`/reparaciones/${orden.id}/fotos`)} className="rounded-xl border p-4 text-left font-bold">Fotos</button><button onClick={avanzar} disabled={!siguiente||guardando} className="rounded-xl bg-[#16a34a] p-4 text-left font-bold text-white shadow-sm hover:bg-[#15803d]">Avanzar reparación</button></div></div>}
       </section>}
-      </div>}
-      </section>
     </div>
     <div className="py-8 text-center text-[11px] font-semibold tracking-wide text-gray-400">BITFIX TALLER · Gestión de reparación</div>
   </div></main>;
