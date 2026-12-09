@@ -36,7 +36,12 @@ AS $$
     WHERE o.id = p_orden_id
       AND (
         o.tecnico_id = auth.uid()
-        OR public.mi_rol() IN ('administrador'::public.rol_usuario, 'recepcion'::public.rol_usuario)
+        OR EXISTS (
+          SELECT 1 FROM public.perfiles p
+          WHERE p.id = auth.uid()
+            AND p.activo = true
+            AND p.rol IN ('administrador'::public.rol_usuario, 'recepcion'::public.rol_usuario)
+        )
       )
   );
 $$;
