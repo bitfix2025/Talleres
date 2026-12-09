@@ -1,37 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BellRing, MessageCircle, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type AvisoChat = { id:number; usuario_id:string; orden_id:number; texto:string; created_at:string };
-
-function reproducirSonido() {
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
-    const context = new AudioContextClass();
-    const ahora = context.currentTime;
-    const tonos = [880, 1174.66];
-    tonos.forEach((frecuencia, indice) => {
-      const oscilador = context.createOscillator();
-      const volumen = context.createGain();
-      oscilador.type = "sine";
-      oscilador.frequency.value = frecuencia;
-      volumen.gain.setValueAtTime(0.0001, ahora + indice * 0.13);
-      volumen.gain.exponentialRampToValueAtTime(0.16, ahora + indice * 0.13 + 0.025);
-      volumen.gain.exponentialRampToValueAtTime(0.0001, ahora + indice * 0.13 + 0.18);
-      oscilador.connect(volumen);
-      volumen.connect(context.destination);
-      oscilador.start(ahora + indice * 0.13);
-      oscilador.stop(ahora + indice * 0.13 + 0.2);
-    });
-    window.setTimeout(() => void context.close(), 700);
-  } catch (error) {
-    console.warn("No se pudo reproducir el sonido de notificación", error);
-  }
-}
 
 export default function NotificacionesChatGlobales() {
   const router = useRouter();
@@ -39,43 +13,124 @@ export default function NotificacionesChatGlobales() {
   const [aviso, setAviso] = useState<AvisoChat | null>(null);
   const [usuarioId, setUsuarioId] = useState<string | null>(null);
   const [sonidoActivo, setSonidoActivo] = useState(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const avisosProcesadosRef = useRef<Set<string>>(new Set());
+
+  const reproducirSonido = useCallback(async () => {
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
+      const context = audioContextRef.current;
+      if (context.state !== "running") await context.resume();
+      const ahora = context.currentTime;
+      [880, 1174.66].forEach((frecuencia, indice) => {
+        const oscilador = context.createOscillator();
+        const volumen = context.createGain();
+        oscilador.type = "sine";
+        oscilador.frequency.value = frecuencia;
+        volumen.gain.setValueAtTime(0.0001, ahora + indice * 0.13);
+        volumen.gain.exponentialRampToValueAtTime(0.16, ahora + indice * 0.13 + 0.025);
+        volumen.gain.exponentialRampToValueAtTime(0.0001, ahora + indice * 0.13 + 0.18);
+        oscilador.connect(volumen);
+        volumen.connect(context.destination);
+        oscilador.start(ahora + indice * 0.13);
+        oscilador.stop(ahora + indice * 0.13 + 0.2);
+      });
+    } catch (error) {
+      console.warn("No se pudo reproducir el sonido de notificación", error);
+    }
+  }, []);
 
   const avisar = useCallback(() => {
-    if (sonidoActivo) reproducirSonido();
-  }, [sonidoActivo]);
+    if (sonidoActivo) void reproducirSonido();
+  }, [sonidoActivo, reproducirSonido]);
+
+  const procesarAviso = useCallback((nuevo: AvisoChat, origen = "orden") => {
+    const clave = origen + "-" + nuevo.id;
+    if (avisosProcesadosRef.current.has(clave)) return;
+    avisosProcesadosRef.current.add(clave);
+    avisar();
+    const ordenAbierta = pathname === "/reparaciones/" + nuevo.orden_id;
+    if (!ordenAbierta) {
+      setAviso(nuevo);
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("Talleres · Orden #" + nuevo.orden_id, { body: nuevo.texto });
+      }
+    }
+  }, [avisar, pathname]);
 
   useEffect(() => {
     let activo = true;
     let canal: ReturnType<typeof supabase.channel> | null = null;
+    let intervalo: ReturnType<typeof setInterval> | null = null;
+    let ultimoChequeo = new Date().toISOString();
+
+    const consultarNuevas = async (userId: string) => {
+      const { data, error } = await supabase
+        .from("notificaciones_orden")
+        .select("id, usuario_id, orden_id, texto, created_at")
+        .eq("usuario_id", userId)
+        .gt("created_at", ultimoChequeo)
+        .order("created_at", { ascending: true })
+        .limit(50);
+      if (!activo || error) {
+        if (error) console.warn("No se pudieron consultar notificaciones", error.message);
+        return;
+      }
+      for (const fila of data ?? []) {
+        procesarAviso(fila as AvisoChat, "orden");
+        if (fila.created_at > ultimoChequeo) ultimoChequeo = new Date(new Date(fila.created_at).getTime() - 1000).toISOString();
+      }
+    };
+
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!activo || !user) return;
       setUsuarioId(user.id);
       setSonidoActivo(window.localStorage.getItem("talleres-sonido-" + user.id) === "true");
+
       canal = supabase.channel("avisos-globales-" + user.id)
         .on("postgres_changes", {
           event: "INSERT", schema: "public", table: "notificaciones_orden",
           filter: "usuario_id=eq." + user.id
         }, (payload) => {
-          const nuevo = payload.new as AvisoChat;
-          if (!activo) return;
-          avisar();
-          const ordenAbierta = pathname === "/reparaciones/" + nuevo.orden_id;
-          if (!ordenAbierta) setAviso(nuevo);
-          if (!ordenAbierta && "Notification" in window && Notification.permission === "granted") {
-            new Notification("Talleres · Orden #" + nuevo.orden_id, { body: nuevo.texto });
+          if (activo) {
+            const nuevo = payload.new as AvisoChat;
+            procesarAviso(nuevo, "orden");
+            if (nuevo.created_at > ultimoChequeo) ultimoChequeo = new Date(new Date(nuevo.created_at).getTime() - 1000).toISOString();
           }
         })
         .on("postgres_changes", {
           event: "INSERT", schema: "public", table: "notificaciones_tecnico",
           filter: "tecnico_id=eq." + user.id
-        }, () => {
-          if (activo) avisar();
+        }, (payload) => {
+          if (activo) {
+            const fila = payload.new as { id:number; orden_id:number; mensaje?:string; texto?:string };
+            procesarAviso({
+              id: fila.id,
+              usuario_id: user.id,
+              orden_id: fila.orden_id,
+              texto: fila.texto || fila.mensaje || "Hay una novedad en una reparación.",
+              created_at: new Date().toISOString()
+            }, "tecnico");
+          }
         })
-        .subscribe();
+        .subscribe((status) => {
+          console.info("Estado de notificaciones en tiempo real:", status);
+        });
+
+      // Respaldo: consulta periódica para que los avisos lleguen incluso si
+      // el canal Realtime se corta o el navegador pierde la conexión.
+      intervalo = setInterval(() => void consultarNuevas(user.id), 8000);
     })();
-    return () => { activo = false; if (canal) void supabase.removeChannel(canal); };
-  }, [pathname, avisar]);
+
+    return () => {
+      activo = false;
+      if (intervalo) clearInterval(intervalo);
+      if (canal) void supabase.removeChannel(canal);
+    };
+  }, [pathname, procesarAviso]);
 
   const cambiarSonido = async () => {
     if (!usuarioId) return;
@@ -83,7 +138,9 @@ export default function NotificacionesChatGlobales() {
     setSonidoActivo(nuevoEstado);
     window.localStorage.setItem("talleres-sonido-" + usuarioId, String(nuevoEstado));
     if (nuevoEstado) {
-      reproducirSonido();
+      // Crear/reanudar el contexto dentro del toque del usuario permite a
+      // Safari autorizar el audio para las próximas notificaciones.
+      await reproducirSonido();
       if ("Notification" in window && Notification.permission === "default") {
         try { await Notification.requestPermission(); } catch {}
       }
