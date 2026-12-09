@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { normalizarRol, type RolUsuario } from "../lib/roles";
+import { normalizarRol, puedeAcceder, type RolUsuario } from "../lib/roles";
 
 export default function Home() {
   const router = useRouter();
@@ -66,7 +66,7 @@ export default function Home() {
 
   const [saludo, setSaludo] = useState("Buenos días");
   useEffect(() => { const actualizarSaludo = () => { const h = new Date().getHours(); setSaludo(h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 19 ? "Buenas tardes" : "Buenas noches"); }; actualizarSaludo(); const id = window.setInterval(actualizarSaludo, 60000); return () => window.clearInterval(id); }, []);
-  useEffect(()=>{(async()=>{const {data:{user}}=await supabase.auth.getUser(); if(!user)return; const {data}=await supabase.from("perfiles").select("rol").eq("id",user.id).maybeSingle(); if(data?.rol)setRol(normalizarRol(data.rol))})()},[]);
+  useEffect(()=>{(async()=>{const {data:{user}}=await supabase.auth.getUser(); if(!user)return; const {data}=await supabase.from("perfiles").select("rol,activo").eq("id",user.id).maybeSingle(); if(data?.activo===false){await supabase.auth.signOut();router.replace("/login");return;} const rolNormalizado=normalizarRol(data?.rol); if(rolNormalizado)setRol(rolNormalizado)})()},[router]);
 
   const permitido=(ruta:string)=>puedeAcceder(rol,ruta);
   const irA = (ruta: string) => { if(!permitido(ruta)) return;
