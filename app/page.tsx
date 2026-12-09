@@ -39,7 +39,7 @@ export default function Home() {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [notificacionesAbiertas, setNotificacionesAbiertas] = useState(false);
-  const [rol, setRol] = useState<RolUsuario>("ADMIN");
+  const [rol, setRol] = useState<RolUsuario>("TECNICO");
   const [ordenes, setOrdenes] = useState<any[]>([]);
   const [cargandoReparaciones, setCargandoReparaciones] = useState(true);
 
@@ -68,7 +68,7 @@ export default function Home() {
   useEffect(() => { const actualizarSaludo = () => { const h = new Date().getHours(); setSaludo(h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 19 ? "Buenas tardes" : "Buenas noches"); }; actualizarSaludo(); const id = window.setInterval(actualizarSaludo, 60000); return () => window.clearInterval(id); }, []);
   useEffect(()=>{(async()=>{const {data:{user}}=await supabase.auth.getUser(); if(!user)return; const {data}=await supabase.from("perfiles").select("rol").eq("id",user.id).maybeSingle(); if(data?.rol)setRol(normalizarRol(data.rol))})()},[]);
 
-  const rolNormalizado=String(rol||"").toUpperCase(); const permitido=(ruta:string)=>rolNormalizado==="ADMIN"||ruta==="/"||(rolNormalizado==="TECNICO"?["/reparaciones","/clientes","/equipos"]:["/reparaciones","/clientes","/equipos","/stock-equipos","/presupuestos","/inventario","/compras","/ventas"]).some(r=>ruta===r);
+  const permitido=(ruta:string)=>puedeAcceder(rol,ruta);
   const irA = (ruta: string) => { if(!permitido(ruta)) return;
     setMenuAbierto(false);
     router.push(ruta);
