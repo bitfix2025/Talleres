@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import type { RolUsuario } from "../lib/roles";
+import { normalizarRol, type RolUsuario } from "../lib/roles";
 
 export default function Home() {
   const router = useRouter();
@@ -66,7 +66,7 @@ export default function Home() {
 
   const [saludo, setSaludo] = useState("Buenos días");
   useEffect(() => { const actualizarSaludo = () => { const h = new Date().getHours(); setSaludo(h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 19 ? "Buenas tardes" : "Buenas noches"); }; actualizarSaludo(); const id = window.setInterval(actualizarSaludo, 60000); return () => window.clearInterval(id); }, []);
-  useEffect(()=>{(async()=>{const {data:{user}}=await supabase.auth.getUser(); if(!user)return; const {data}=await supabase.from("perfiles").select("rol").eq("id",user.id).maybeSingle(); if(data?.rol)setRol(data.rol as RolUsuario)})()},[]);
+  useEffect(()=>{(async()=>{const {data:{user}}=await supabase.auth.getUser(); if(!user)return; const {data}=await supabase.from("perfiles").select("rol").eq("id",user.id).maybeSingle(); if(data?.rol)setRol(normalizarRol(data.rol))})()},[]);
 
   const rolNormalizado=String(rol||"").toUpperCase(); const permitido=(ruta:string)=>rolNormalizado==="ADMIN"||ruta==="/"||(rolNormalizado==="TECNICO"?["/reparaciones","/clientes","/equipos"]:["/reparaciones","/clientes","/equipos","/stock-equipos","/presupuestos","/inventario","/compras","/ventas"]).some(r=>ruta===r);
   const irA = (ruta: string) => { if(!permitido(ruta)) return;
