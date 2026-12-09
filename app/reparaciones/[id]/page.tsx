@@ -101,7 +101,7 @@ export default function ReparacionDetallePage(){
 
 
   useEffect(() => {
-    if (!orden || !userIdChat) return;
+    if (!orden?.id || !userIdChat) return;
     let activo = true;
     const cargarMensajes = async () => {
       const { data, error: e } = await supabase.from("mensajes_orden")
@@ -126,7 +126,7 @@ export default function ReparacionDetallePage(){
         }
       }).subscribe();
     return () => { activo = false; void supabase.removeChannel(canal); };
-  }, [ordenId, userIdChat, Boolean(orden)]);
+  }, [ordenId, userIdChat, orden?.id]);
 
   const enviarMensajeChat = async () => {
     const mensaje = textoChat.trim();
