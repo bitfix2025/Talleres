@@ -308,7 +308,8 @@ export default function ReparacionDetallePage(){
               return <div key={m.id} className={propio ? "flex justify-end" : "flex justify-start"}>
                 <div className={"max-w-[85%] rounded-2xl px-4 py-3 shadow-sm " + (propio ? "rounded-br-md bg-green-100 text-green-950" : "rounded-bl-md border border-gray-200 bg-white text-gray-800")}>
                   <p className="mb-1 text-[11px] font-black opacity-60">{emisor}</p>
-                  <p className="whitespace-pre-wrap break-words text-sm">{m.mensaje}</p>
+                  {m.mensaje&&<p className="whitespace-pre-wrap break-words text-sm">{m.mensaje}</p>}
+                  {(m.imagenes||[]).length>0&&<div className="mt-2 grid grid-cols-2 gap-2">{m.imagenes!.map((url,i)=><a key={i} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Foto del avance de reparación" className="max-h-48 w-full rounded-lg border border-black/10 object-cover"/></a>)}</div>}
                   <p className="mt-2 text-right text-[10px] opacity-50">{fecha(m.created_at)}</p>
                 </div>
               </div>;
@@ -316,11 +317,19 @@ export default function ReparacionDetallePage(){
           }
         </div>
         {chatError && <p className="mt-3 rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-700">{chatError}</p>}
-        <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(e)=>{e.preventDefault();void enviarMensajeChat();}}>
-          <input value={textoChat} onChange={e=>setTextoChat(e.target.value)} maxLength={3000} placeholder="Escribí un mensaje para recepción o el técnico..." className="h-12 min-w-0 flex-1 rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"/>
-          <button type="submit" disabled={!textoChat.trim()||chatEnviando} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-5 text-sm font-bold text-white hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50">
-            {chatEnviando ? <Loader2 size={17} className="animate-spin"/> : <Send size={17}/>} Enviar
-          </button>
+        <form className="mt-4 space-y-3" onSubmit={(e)=>{e.preventDefault();void enviarMensajeChat();}}>
+          <textarea value={textoChat} onChange={e=>setTextoChat(e.target.value)} maxLength={3000} rows={2} placeholder="Escribí un mensaje sobre el avance de la reparación..." className="w-full min-w-0 rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"/>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-700 hover:border-green-400 hover:text-green-700">
+              <ImageIcon size={17}/> Adjuntar fotos
+              <input type="file" accept="image/*" multiple className="hidden" onChange={e=>setFotosChat(Array.from(e.target.files||[]).slice(0,6))}/>
+            </label>
+            <span className="text-xs text-gray-400">Hasta 6 imágenes · 10 MB cada una</span>
+            <button type="submit" disabled={(!textoChat.trim()&&fotosChat.length===0)||chatEnviando} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-5 text-sm font-bold text-white hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50">
+              {chatEnviando ? <Loader2 size={17} className="animate-spin"/> : <Send size={17}/>} Enviar
+            </button>
+          </div>
+          {fotosChat.length>0&&<div className="flex flex-wrap gap-2">{fotosChat.map((f,i)=><span key={i} className="rounded-lg bg-green-50 px-3 py-2 text-xs font-semibold text-green-800">{f.name}</span>)}<button type="button" onClick={()=>setFotosChat([])} className="text-xs font-bold text-red-600">Quitar fotos</button></div>}
         </form>
         <p className="mt-2 text-[11px] text-gray-400">Los mensajes quedan guardados en esta orden. Al llegar uno nuevo, aparece un aviso en pantalla; si activás los avisos del navegador, también recibirás una notificación de escritorio.</p>
       </section>
