@@ -66,13 +66,20 @@ export default function ReparacionesPage() {
 
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  const [esTecnico,setEsTecnico] = useState(false);
 
   const cargarOrdenes = async () => {
     try {
       setCargando(true);
       setError("");
 
-      const { data, error } = await supabase
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) throw new Error("No hay una sesión válida.");
+      const { data: perfil, error: perfilError } = await supabase.from("perfiles").select("rol,activo").eq("id",user.id).maybeSingle();
+      if (perfilError || !perfil || perfil.activo !== true) throw new Error("No se pudo verificar el perfil.");
+      const tecnico = String(perfil.rol || "").toUpperCase() === "TECNICO";
+      setEsTecnico(tecnico);
+      let consulta = supabase
         .from("ordenes_reparacion")
         .select(`
           id,
@@ -100,6 +107,8 @@ export default function ReparacionesPage() {
         .order("created_at", {
           ascending: false,
         });
+      if (tecnico) consulta = consulta.eq("tecnico_id",user.id);
+      const { data, error } = await consulta;
 
       if (error) {
         console.error("ERROR CARGANDO REPARACIONES:", error);
@@ -402,18 +411,14 @@ export default function ReparacionesPage() {
               Actualizar
             </button>
 
-            <button
+            {!esTecnico && <button
               type="button"
-              onClick={() =>
-                router.push(
-                  "/reparaciones/nueva"
-                )
-              }
+              onClick={() => router.push("/reparaciones/nueva")}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#15803d] active:scale-[0.98]"
             >
               <Plus size={18} />
               Nueva reparación
-            </button>
+            </button>}
 
           </div>
         </div>
