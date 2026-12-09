@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     const password = String(body.password ?? "");
     const rolRecibido = String(body.rol ?? "").trim().toUpperCase();
     const rol = ["RECEPCION", "RECEPCIÓN", "RECEPCIONISTA", "ENCARGADO"].includes(rolRecibido) ? "ENCARGADO" : rolRecibido;
-    const rolBaseDatos = rol === "ENCARGADO" ? "recepcion" : "tecnico";
+    const rolBaseDatos = rol;
 
     if (!nombre || !email || !password || !["TECNICO", "ENCARGADO"].includes(rol)) {
       return NextResponse.json({ error: "Completá nombre, correo, contraseña y rol." }, { status: 400 });
