@@ -18,7 +18,7 @@ const fecha = (v: string | null) => v ? new Date(v).toLocaleString("es-AR", { da
 
 export default function MisReparacionesPage() {
   const router = useRouter();
-  const [userId, setUserId] = useState("");
+  const [userId] = useState("");
   const [ordenes, setOrdenes] = useState<Orden[]>([]);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [cargando, setCargando] = useState(true);
