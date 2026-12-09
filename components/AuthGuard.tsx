@@ -1,106 +1,69 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
-import { supabase } from "../lib/supabase";
-import { puedeAcceder, RolUsuario } from "../lib/roles";
-import { Loader2 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 export default function AuthGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [ok, setOk] = useState(pathname === "/login");
-  const [saliendo, setSaliendo] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [authenticated, setAuthenticated] = useState(false);
+
+  const isLoginRoute = pathname === "/login" || pathname.startsWith("/login/");
 
   useEffect(() => {
-    if (pathname === "/login") {
-      setOk(true);
+    if (isLoginRoute) {
+      setChecking(false);
       return;
     }
 
-    let vivo = true;
+    let active = true;
 
-    async function validar() {
-      const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
 
-      if (!session) {
-        if (vivo) setOk(false);
+      if (session) {
+        setAuthenticated(true);
+        setChecking(false);
+      } else {
+        setAuthenticated(false);
+        setChecking(false);
+        router.replace("/login");
+      }
+    });
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+
+      if (error || !data.session) {
+        setAuthenticated(false);
+        setChecking(false);
         router.replace("/login");
         return;
       }
 
-      const { data, error } = await supabase
-        .from("perfiles")
-        .select("rol,activo")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      if (error) {
-        if (vivo) setOk(true);
-        return;
-      }
-
-      if (!data?.activo) {
-        if (vivo) setOk(false);
-        await supabase.auth.signOut();
-        router.replace("/login");
-        return;
-      }
-
-      if (!puedeAcceder(data.rol as RolUsuario, pathname)) {
-        router.replace("/");
-        return;
-      }
-
-      if (vivo) setOk(true);
-    }
-
-    void validar();
-
-    const { data } = supabase.auth.onAuthStateChange(() => {
-      void validar();
+      setAuthenticated(true);
+      setChecking(false);
     });
 
     return () => {
-      vivo = false;
-      data.subscription.unsubscribe();
+      active = false;
+      subscription.unsubscribe();
     };
-  }, [pathname, router]);
+  }, [isLoginRoute, router]);
 
-  const cerrarSesion = async () => {
-    if (saliendo) return;
-    setSaliendo(true);
-    await supabase.auth.signOut();
-    router.replace("/login");
-  };
+  if (isLoginRoute) return <>{children}</>;
 
-  if (!ok) {
+  if (checking || !authenticated) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f4f7f5]">
-        <div className="text-center">
-          <Loader2 className="mx-auto animate-spin text-[#18a66b]" />
-          <p className="mt-3 text-xs text-gray-400">Cargando Talleres...</p>
-        </div>
+      <main className="flex min-h-screen items-center justify-center bg-neutral-950 text-white">
+        <p className="text-sm text-neutral-300">Verificando acceso...</p>
       </main>
     );
   }
 
-  if (pathname === "/login") return <>{children}</>;
-
-  return (
-    <>
-      {children}
-      <button
-        type="button"
-        onClick={cerrarSesion}
-        disabled={saliendo}
-        title="Cerrar sesión"
-        className="fixed bottom-4 right-4 z-[200] inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-xs font-bold text-gray-700 shadow-lg transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-      >
-        <LogOut size={15} />
-        {saliendo ? "Saliendo..." : "Cerrar sesión"}
-      </button>
-    </>
-  );
+  return <>{children}</>;
 }

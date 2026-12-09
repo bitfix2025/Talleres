@@ -1332,9 +1332,8 @@ export default function ChecklistPage() {
 
       setPrevisualizaciones({});
 
-      setMensaje(
-        "Checklist guardado y cerrado correctamente."
-      );
+      setMensaje("Checklist guardado y cerrado correctamente.");
+      router.replace(`/reparaciones/${ordenId}`);
     } catch (error: any) {
       console.error(
         "❌ ERROR GUARDANDO CHECKLIST:",

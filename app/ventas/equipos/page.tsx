@@ -12,7 +12,7 @@ type Producto = {
  id:number; nombre:string; categoria:string|null; marca:string|null; modelo:string|null;
  descripcion:string|null; costo:number; precio:number; stock_actual:number; activo:boolean;
  imei:string|null; numero_serie:string|null; salud_bateria:number|null;
- condicion_equipo:string|null; estado_fisico:string|null; garantia_dias:number|null;
+ condicion_equipo:string|null; estado_fisico:string|null; garantia_dias:number|null; fotos:string[]|null;
 };
 type Cliente={id:number;nombre:string;telefono:string|null};
 
@@ -32,7 +32,7 @@ export default function VentasEquiposPage(){
 
  useEffect(()=>{(async()=>{
   const [p,c]=await Promise.all([
-   supabase.from("productos").select("id,nombre,categoria,marca,modelo,descripcion,costo,precio,stock_actual,activo,imei,numero_serie,salud_bateria,condicion_equipo,estado_fisico,garantia_dias").eq("taller_id",TALLER_ID).eq("activo",true).eq("categoria","Equipos").gt("stock_actual",0).order("nombre"),
+   supabase.from("productos").select("id,nombre,categoria,marca,modelo,descripcion,costo,precio,stock_actual,activo,imei,numero_serie,salud_bateria,condicion_equipo,estado_fisico,garantia_dias,fotos").eq("taller_id",TALLER_ID).eq("activo",true).eq("categoria","Equipos").gt("stock_actual",0).order("nombre"),
    supabase.from("clientes").select("id,nombre,telefono").eq("taller_id",TALLER_ID).order("nombre")
   ]);
   if(p.error||c.error)setError(p.error?.message||c.error?.message||"No se pudieron cargar los datos.");
@@ -61,7 +61,7 @@ export default function VentasEquiposPage(){
    const detalles=carrito.map(p=>({venta_id:venta.id,producto_id:p.id,producto_nombre:p.nombre,cantidad:1,costo_unitario:p.costo,precio_unitario:p.precio,subtotal:p.precio,ganancia:Number(p.precio)-Number(p.costo)}));
    const {error:de}=await supabase.from("venta_detalles").insert(detalles);
    if(de)throw new Error(de.message);
-   const equipos=carrito.map(p=>({taller_id:TALLER_ID,venta_id:venta.id,producto_id:p.id,cliente_id:clienteId?Number(clienteId):null,marca:p.marca||"Apple",modelo:p.modelo||p.nombre,capacidad:null,color:null,imei:p.imei,numero_serie:p.numero_serie,salud_bateria:p.salud_bateria,condicion:p.condicion_equipo||"USADO",estado_fisico:p.estado_fisico,garantia_dias:p.garantia_dias||0,costo_usd:p.costo,precio_usd:p.precio,ganancia_usd:Number(p.precio)-Number(p.costo),observaciones:observaciones.trim()||null}));
+   const equipos=carrito.map(p=>({taller_id:TALLER_ID,venta_id:venta.id,producto_id:p.id,cliente_id:clienteId?Number(clienteId):null,marca:p.marca||"Apple",modelo:p.modelo||p.nombre,capacidad:null,color:null,imei:p.imei,numero_serie:p.numero_serie,salud_bateria:p.salud_bateria,condicion:p.condicion_equipo||"USADO",estado_fisico:p.estado_fisico,garantia_dias:p.garantia_dias||0,fotos:p.fotos||[],costo_usd:p.costo,precio_usd:p.precio,ganancia_usd:Number(p.precio)-Number(p.costo),observaciones:observaciones.trim()||null}));
    const {error:ee}=await supabase.from("ventas_equipos").insert(equipos);
    if(ee)throw new Error(ee.message);
 

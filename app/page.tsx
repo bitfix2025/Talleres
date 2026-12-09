@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import type { RolUsuario } from "../lib/roles";
+import { normalizarRol, puedeAcceder, type RolUsuario } from "../lib/roles";
 
 export default function Home() {
   const router = useRouter();
@@ -39,9 +39,11 @@ export default function Home() {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [notificacionesAbiertas, setNotificacionesAbiertas] = useState(false);
-  const [rol, setRol] = useState<RolUsuario>("ADMIN");
+  const [rol, setRol] = useState<RolUsuario>("TECNICO");
   const [ordenes, setOrdenes] = useState<any[]>([]);
   const [cargandoReparaciones, setCargandoReparaciones] = useState(true);
+  const [notificacionesPendientes, setNotificacionesPendientes] = useState(0);
+  const [notificacionesChat, setNotificacionesChat] = useState<any[]>([]);
 
   useEffect(() => {
     const cargarReparaciones = async () => {
@@ -66,9 +68,34 @@ export default function Home() {
 
   const [saludo, setSaludo] = useState("Buenos días");
   useEffect(() => { const actualizarSaludo = () => { const h = new Date().getHours(); setSaludo(h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 19 ? "Buenas tardes" : "Buenas noches"); }; actualizarSaludo(); const id = window.setInterval(actualizarSaludo, 60000); return () => window.clearInterval(id); }, []);
-  useEffect(()=>{(async()=>{const {data:{user}}=await supabase.auth.getUser(); if(!user)return; const {data}=await supabase.from("perfiles").select("rol").eq("id",user.id).maybeSingle(); if(data?.rol)setRol(data.rol as RolUsuario)})()},[]);
+  useEffect(()=>{(async()=>{const {data:{user}}=await supabase.auth.getUser(); if(!user)return; const {data}=await supabase.from("perfiles").select("rol,activo").eq("id",user.id).maybeSingle(); if(data?.activo===false){await supabase.auth.signOut();router.replace("/login");return;} const rolNormalizado=normalizarRol(data?.rol); if(rolNormalizado)setRol(rolNormalizado)})()},[router]);
 
-  const rolNormalizado=String(rol||"").toUpperCase(); const permitido=(ruta:string)=>rolNormalizado==="ADMIN"||ruta==="/"||(rolNormalizado==="TECNICO"?["/reparaciones","/clientes","/equipos"]:["/reparaciones","/clientes","/equipos","/presupuestos","/inventario","/compras","/ventas"]).some(r=>ruta===r);
+  useEffect(() => {
+    let canal: ReturnType<typeof supabase.channel> | null = null;
+    let activo = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!activo || !user) return;
+      const actualizar = async () => {
+        const [{ count }, { data: avisos }] = await Promise.all([
+          supabase.from("notificaciones_tecnico").select("id", { count: "exact", head: true }).eq("tecnico_id", user.id).eq("leida", false),
+          supabase.from("notificaciones_orden").select("id,orden_id,texto,created_at,leida").eq("usuario_id", user.id).eq("leida", false).order("created_at", { ascending: false }).limit(8)
+        ]);
+        if (activo) {
+          setNotificacionesPendientes(count || 0);
+          setNotificacionesChat(avisos || []);
+        }
+      };
+      await actualizar();
+      canal = supabase.channel("campana-usuario-" + user.id)
+        .on("postgres_changes", { event: "*", schema: "public", table: "notificaciones_tecnico", filter: "tecnico_id=eq." + user.id }, actualizar)
+        .on("postgres_changes", { event: "*", schema: "public", table: "notificaciones_orden", filter: "usuario_id=eq." + user.id }, actualizar)
+        .subscribe();
+    })();
+    return () => { activo = false; if (canal) void supabase.removeChannel(canal); };
+  }, []);
+
+  const permitido=(ruta:string)=>puedeAcceder(rol,ruta);
   const irA = (ruta: string) => { if(!permitido(ruta)) return;
     setMenuAbierto(false);
     router.push(ruta);
@@ -90,12 +117,12 @@ export default function Home() {
           className="flex items-center gap-3"
         >
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18a66b] text-xs font-black text-white shadow-sm">
-            BF
+            RR
           </div>
 
           <div className="text-left">
             <p className="text-sm font-black tracking-tight text-gray-950">
-              BITFIX
+              RAFA
             </p>
 
             <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-gray-400">
@@ -134,12 +161,12 @@ export default function Home() {
               className="flex items-center gap-3"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18a66b] text-xs font-black text-white shadow-lg shadow-[#18a66b]/20">
-                BF
+                RR
               </div>
 
               <div className="text-left">
                 <p className="text-lg font-black tracking-tight">
-                  BITFIX
+                  RAFA
                 </p>
 
                 <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-white/40">
@@ -167,6 +194,13 @@ export default function Home() {
                 icon={<Wrench size={18} />}
                 label="Reparaciones"
                 onClick={() => irA("/reparaciones")}
+              />
+
+              <SidebarItem
+                icon={<ClipboardCheck size={18} />}
+                label="Mis reparaciones"
+                onClick={() => irA("/mis-reparaciones")}
+                visible={String(rol).toUpperCase() === "TECNICO"}
               />
 
               <SidebarItem
@@ -209,6 +243,13 @@ export default function Home() {
               />
 
               <SidebarItem
+                icon={<Package size={18} />}
+                label="Stock de equipos"
+                onClick={() => irA("/stock-equipos")}
+                visible={String(rol).toUpperCase()==="ADMIN"}
+              />
+
+              <SidebarItem
                 icon={<Smartphone size={18} />}
                 label="Ventas de equipos"
                 onClick={() => irA("/ventas/equipos")}
@@ -219,6 +260,7 @@ export default function Home() {
                 icon={<FileText size={18} />}
                 label="Presupuestos"
                 onClick={() => irA("/presupuestos")}
+                visible={String(rol).toUpperCase() !== "TECNICO"}
               />
 
               <SidebarItem
@@ -252,7 +294,7 @@ export default function Home() {
             <div className="border-t border-white/10 p-4">
               <button
                 type="button"
-                onClick={() => irA("/configuracion")}
+                onClick={() => { if (rol === "ADMIN") irA("/configuracion/usuarios"); }}
                 className="flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/5 p-3 text-left transition hover:bg-white/10"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#18a66b] text-xs font-bold text-white">
@@ -338,16 +380,12 @@ export default function Home() {
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() =>
-                    setNotificacionesAbiertas(
-                      !notificacionesAbiertas
-                    )
-                  }
+                  onClick={() => setNotificacionesAbiertas(!notificacionesAbiertas)}
                   className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white transition hover:border-gray-300 hover:bg-gray-50 active:scale-95"
                 >
                   <Bell size={18} />
 
-                  <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#18a66b]" />
+                  {(notificacionesPendientes + notificacionesChat.length) > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-black text-white">{(notificacionesPendientes + notificacionesChat.length) > 9 ? "9+" : notificacionesPendientes + notificacionesChat.length}</span>}
                 </button>
 
                 {notificacionesAbiertas && (
@@ -362,17 +400,21 @@ export default function Home() {
                       </p>
                     </div>
 
-                    <div className="p-5 text-center">
-                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100">
-                        <Bell
-                          size={18}
-                          className="text-gray-400"
-                        />
-                      </div>
-
-                      <p className="mt-3 text-xs font-semibold text-gray-700">
-                        No tienes notificaciones
-                      </p>
+                    <div className="max-h-80 overflow-y-auto">
+                      {notificacionesChat.length ? notificacionesChat.map((aviso) => (
+                        <button key={aviso.id} type="button" onClick={async () => {
+                          await supabase.from("notificaciones_orden").update({ leida: true }).eq("id", aviso.id).eq("usuario_id", (await supabase.auth.getUser()).data.user?.id || "");
+                          setNotificacionesAbiertas(false);
+                          router.push("/reparaciones/" + aviso.orden_id);
+                        }} className="block w-full border-b border-gray-100 px-4 py-3 text-left transition hover:bg-green-50">
+                          <span className="block text-xs font-bold text-gray-800">Orden #{aviso.orden_id}</span>
+                          <span className="mt-1 block text-xs leading-5 text-gray-600">{aviso.texto}</span>
+                          <span className="mt-1 block text-[10px] text-gray-400">{new Date(aviso.created_at).toLocaleString("es-AR")}</span>
+                        </button>
+                      )) : <div className="p-5 text-center">
+                        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100"><Bell size={18} className="text-gray-400"/></div>
+                        <p className="mt-3 text-xs font-semibold text-gray-700">No tienes notificaciones nuevas</p>
+                      </div>}
                     </div>
                   </div>
                 )}
@@ -381,7 +423,7 @@ export default function Home() {
               {/* USUARIO */}
               <button
                 type="button"
-                onClick={() => irA("/configuracion")}
+                onClick={() => { if (rol === "ADMIN") irA("/configuracion/usuarios"); }}
                 className="ml-2 flex items-center gap-3 border-l border-gray-200 pl-5 text-left"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#101815] text-xs font-bold text-white">
@@ -727,7 +769,7 @@ export default function Home() {
             {/* FOOTER */}
             <div className="py-8 text-center">
               <p className="text-[11px] font-medium text-gray-400">
-                BITFIX TALLER
+                RAFA
               </p>
 
               <p className="mt-1 text-[10px] text-gray-300">
