@@ -80,7 +80,7 @@ export default function NotificacionesChatGlobales() {
       }
       for (const fila of data ?? []) {
         procesarAviso(fila as AvisoChat, "orden");
-        if (fila.created_at > ultimoChequeo) ultimoChequeo = fila.created_at;
+        if (fila.created_at > ultimoChequeo) ultimoChequeo = new Date(new Date(fila.created_at).getTime() - 1000).toISOString();
       }
     };
 
@@ -98,7 +98,7 @@ export default function NotificacionesChatGlobales() {
           if (activo) {
             const nuevo = payload.new as AvisoChat;
             procesarAviso(nuevo, "orden");
-            if (nuevo.created_at > ultimoChequeo) ultimoChequeo = nuevo.created_at;
+            if (nuevo.created_at > ultimoChequeo) ultimoChequeo = new Date(new Date(nuevo.created_at).getTime() - 1000).toISOString();
           }
         })
         .on("postgres_changes", {
