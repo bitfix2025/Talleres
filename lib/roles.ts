@@ -21,6 +21,7 @@ export function puedeAcceder(rol: RolUsuario | string | null | undefined, pathna
   const r = normalizarRol(rol);
   if (!r) return false;
   if (r === "ADMIN") return true;
+  if (r === "TECNICO" && (pathname === "/reparaciones/nueva" || pathname.startsWith("/reparaciones/nueva/") || /\/comprobante(?:\/|$)/.test(pathname) || /\/presupuesto(?:\/|$)/.test(pathname))) return false;
 
   const rutas: Record<Exclude<RolUsuario, "ADMIN">, string[]> = {
     TECNICO: ["/", "/reparaciones", "/clientes", "/equipos"],
