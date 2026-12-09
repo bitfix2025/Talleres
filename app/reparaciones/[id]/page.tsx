@@ -120,7 +120,7 @@ export default function ReparacionDetallePage(){
     };
     void cargarMensajes();
     const canal = supabase.channel("chat-orden-" + ordenId)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensajes_orden", filter: "orden_id=eq." + ordenId }, (payload) => {
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensajes_orden", filter: "orden_id=eq." + ordenId }, async (payload) => {
         const nuevo = payload.new as MensajeChat;
         const firmadas=(nuevo.adjuntos||[]).length ? await supabase.storage.from("ordenes-reparacion").createSignedUrls(nuevo.adjuntos||[],3600) : {data:[]};
         const mapa=new Map((firmadas.data||[]).map((x:any)=>[x.path,x.signedUrl]));
