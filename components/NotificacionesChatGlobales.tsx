@@ -25,8 +25,9 @@ export default function NotificacionesChatGlobales() {
         }, (payload) => {
           const nuevo = payload.new as AvisoChat;
           if (!activo) return;
-          if (pathname !== "/reparaciones/" + nuevo.orden_id) setAviso(nuevo);
-          if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+          const ordenAbierta = pathname === "/reparaciones/" + nuevo.orden_id;
+          if (!ordenAbierta) setAviso(nuevo);
+          if (!ordenAbierta && typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
             new Notification("Talleres · Orden #" + nuevo.orden_id, { body: nuevo.texto });
           }
         }).subscribe();
