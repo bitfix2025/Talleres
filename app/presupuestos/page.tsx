@@ -8,7 +8,7 @@ import { supabase } from "../../lib/supabase";
 type Orden = { id:number; cliente_id:number|null; equipo_id:number|null; estado:string|null; created_at:string|null; presupuesto_mano_obra:number|null; cliente?:any; equipo?:any };
 type Item = { orden_id:number; cantidad:number; precio_unitario:number; nombre_producto?:string|null };
 
-const dinero=(n:number)=>n.toLocaleString("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0});
+const dinero=(n:number)=>n.toLocaleString("es-AR",{style:"currency",currency:"USD",maximumFractionDigits:2});
 const estadoClase=(e:string|null)=>{const x=(e||"").toUpperCase(); if(x.includes("APROB"))return "bg-green-50 text-green-700"; if(x.includes("ESPERANDO"))return "bg-amber-50 text-amber-700"; if(x.includes("PRESUPUEST"))return "bg-blue-50 text-blue-700"; return "bg-gray-100 text-gray-600";};
 
 export default function PresupuestosPage(){

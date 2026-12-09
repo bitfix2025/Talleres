@@ -8,7 +8,7 @@ import { supabase } from "../../lib/supabase";
 type Orden={id:number;estado:string|null;created_at:string|null;presupuesto_mano_obra:number|null;cliente_id:number|null};
 type Item={orden_id:number;cantidad:number;precio_unitario:number;costo_unitario:number};
 
-const money=(n:number)=>n.toLocaleString("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0});
+const money=(n:number)=>n.toLocaleString("es-AR",{style:"currency",currency:"USD",maximumFractionDigits:2});
 const startOf=(days:number)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-days+1);return d.toISOString();};
 
 export default function ReportesPage(){
