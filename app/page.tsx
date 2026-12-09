@@ -42,7 +42,8 @@ export default function Home() {
   const [rol, setRol] = useState<RolUsuario>("TECNICO");
   const [ordenes, setOrdenes] = useState<any[]>([]);
   const [cargandoReparaciones, setCargandoReparaciones] = useState(true);
-  const [notificacionesPendientes, setNotificacionesPendientes] = useState(0);\n  const [notificacionesChat, setNotificacionesChat] = useState<any[]>([]);
+  const [notificacionesPendientes, setNotificacionesPendientes] = useState(0);
+  const [notificacionesChat, setNotificacionesChat] = useState<any[]>([]);
 
   useEffect(() => {
     const cargarReparaciones = async () => {
