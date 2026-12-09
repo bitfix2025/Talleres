@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bell, CheckCheck, Clock3, RefreshCw, Smartphone, UserRound, Wrench } from "lucide-react";
+import { ArrowLeft, Bell, Clock3, RefreshCw, Smartphone, UserRound, Wrench } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
 type Orden = {
@@ -28,7 +28,7 @@ export default function MisReparacionesPage() {
   const cargar = useCallback(async (uid?: string) => {
     setCargando(true);
     setError("");
-    const id = uid || userId;
+    const id = uid;
     if (!id) { setCargando(false); return; }
     const [o, n] = await Promise.all([
       supabase.from("ordenes_reparacion")
@@ -44,7 +44,7 @@ export default function MisReparacionesPage() {
       if (!n.error.message.toLowerCase().includes("notificaciones_tecnico")) setError(n.error.message);
     } else setAvisos((n.data || []) as Aviso[]);
     setCargando(false);
-  }, [userId]);
+  }, []);
 
   useEffect(() => {
     let activo = true;
@@ -92,7 +92,7 @@ export default function MisReparacionesPage() {
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div><button onClick={() => router.push("/")} className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-green-700"><ArrowLeft size={17}/> Inicio</button><p className="text-xs font-black uppercase tracking-[.18em] text-green-700">Área de trabajo</p><h1 className="mt-1 text-3xl font-black">Mis reparaciones</h1><p className="mt-1 text-sm text-gray-500">Órdenes asignadas a tu usuario.</p></div>
-        <button onClick={() => void cargar()} disabled={cargando} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold shadow-sm disabled:opacity-50"><RefreshCw size={16} className={cargando ? "animate-spin" : ""}/> Actualizar</button>
+        <button onClick={() => void cargar(userId)} disabled={cargando} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold shadow-sm disabled:opacity-50"><RefreshCw size={16} className={cargando ? "animate-spin" : ""}/> Actualizar</button>
       </div>
 
       {avisoNuevo && <div className="mb-5 flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-900"><Bell size={19} className="mt-0.5 shrink-0"/><div className="flex-1"><b>Nueva asignación</b><p className="mt-1">{avisoNuevo}</p></div><button onClick={() => setAvisoNuevo("")} className="text-xs font-bold">Cerrar</button></div>}
