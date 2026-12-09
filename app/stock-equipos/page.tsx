@@ -2,14 +2,14 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Plus, Search, Smartphone, Package, Loader2, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Plus, Search, Smartphone, Package, Loader2, CheckCircle2, ImagePlus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 const TALLER_ID = 1;
 type Equipo = {
   id:number; nombre:string; marca:string|null; modelo:string|null; descripcion:string|null;
   costo:number; precio:number; stock_actual:number; imei:string|null; numero_serie:string|null;
-  salud_bateria:number|null; condicion_equipo:string|null; estado_fisico:string|null; garantia_dias:number|null;
+  salud_bateria:number|null; condicion_equipo:string|null; estado_fisico:string|null; garantia_dias:number|null; fotos:string[]|null;
 };
 const money=(n:number)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(Number(n)||0);
 const empty={marca:"Apple",modelo:"",capacidad:"",imei:"",serie:"",bateria:"",condicion:"USADO",estado:"A",costo:"",precio:"",garantia:"60",cantidad:"1"};
@@ -20,7 +20,7 @@ export default function StockEquiposPage(){
  const [saving,setSaving]=useState(false);
  const [show,setShow]=useState(false);
  const [q,setQ]=useState("");
- const [form,setForm]=useState(empty);
+ const [form,setForm]=useState(empty);\n const [fotos,setFotos]=useState<File[]>([]);
  const [error,setError]=useState("");
  const [ok,setOk]=useState("");
  const cargar=async()=>{
@@ -47,10 +47,10 @@ export default function StockEquiposPage(){
    estado_fisico:form.estado,garantia_dias:Math.max(0,Number(form.garantia)||0)
   }).select("id").single();
   if(error){setError(error.message);setSaving(false);return}
-  const {error:stockError}=await supabase.from("movimientos_stock").insert({taller_id:TALLER_ID,producto_id:data.id,tipo:"ENTRADA",cantidad,motivo:"Ingreso de equipo",referencia_tipo:"PRODUCTO",referencia_id:data.id,costo_unitario:costo});
+  let urls:string[]=[];\n  if(fotos.length){\n   for(let i=0;i<fotos.length;i++){\n    const file=fotos[i];const ext=file.name.split(".").pop()?.toLowerCase()||"jpg";\n    const path=`${TALLER_ID}/${data.id}/${Date.now()}-${i}.${ext}`;\n    const {error:uploadError}=await supabase.storage.from("fotos-equipos").upload(path,file,{upsert:false,contentType:file.type||"image/jpeg"});\n    if(uploadError){setError("Equipo creado, pero no se pudo subir una foto: "+uploadError.message);setSaving(false);return}\n    const {data:publicData}=supabase.storage.from("fotos-equipos").getPublicUrl(path);urls.push(publicData.publicUrl);\n   }\n   const {error:fotoError}=await supabase.from("productos").update({fotos:urls}).eq("id",data.id).eq("taller_id",TALLER_ID);\n   if(fotoError){setError("Equipo creado, pero no se pudieron guardar las fotos: "+fotoError.message);setSaving(false);return}\n  }\n  const {error:stockError}=await supabase.from("movimientos_stock").insert({taller_id:TALLER_ID,producto_id:data.id,tipo:"ENTRADA",cantidad,motivo:"Ingreso de equipo",referencia_tipo:"PRODUCTO",referencia_id:data.id,costo_unitario:costo});
   if(stockError){setError("Equipo creado, pero falló el movimiento de stock: "+stockError.message)}
   else setOk("Equipo agregado correctamente.");
-  setForm(empty);setShow(false);await cargar();setSaving(false);
+  setForm(empty);setFotos([]);setShow(false);await cargar();setSaving(false);
  };
  return <main className="min-h-screen bg-[#f4f7f5] p-4 md:p-8"><div className="mx-auto max-w-6xl">
   <button onClick={()=>router.push("/")} className="mb-5 flex items-center gap-2 text-sm font-bold text-gray-500"><ArrowLeft size={17}/> Panel</button>
@@ -71,7 +71,7 @@ export default function StockEquiposPage(){
     <Field label="Número de serie" value={form.serie} onChange={v=>setForm({...form,serie:v})}/><Field label="Salud de batería (%)" type="number" min="0" max="100" value={form.bateria} onChange={v=>setForm({...form,bateria:v})}/>
     <Select label="Condición" value={form.condicion} onChange={v=>setForm({...form,condicion:v})} options={["USADO","NUEVO"]}/><Select label="Estado físico" value={form.estado} onChange={v=>setForm({...form,estado:v})} options={["A","B","OUTLET"]}/>
     <Field label="Costo (USD)" type="number" min="0" step="0.01" value={form.costo} onChange={v=>setForm({...form,costo:v})}/><Field label="Precio de venta (USD)" type="number" min="0" step="0.01" value={form.precio} onChange={v=>setForm({...form,precio:v})}/>
-    <Field label="Garantía (días)" type="number" min="0" value={form.garantia} onChange={v=>setForm({...form,garantia:v})}/><Field label="Cantidad" type="number" min="1" value={form.cantidad} onChange={v=>setForm({...form,cantidad:v})}/>
+    <Field label="Garantía (días)" type="number" min="0" value={form.garantia} onChange={v=>setForm({...form,garantia:v})}/><Field label="Cantidad" type="number" min="1" value={form.cantidad} onChange={v=>setForm({...form,cantidad:v})}/>\n    <div className="sm:col-span-2"><label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-[#f8fcfa] p-5 text-center hover:border-[#18a66b]"><ImagePlus size={25} className="text-[#18a66b]"/><span className="mt-2 text-sm font-black text-gray-700">Agregar fotos del estado del equipo</span><span className="mt-1 text-xs text-gray-400">Podés seleccionar varias imágenes</span><input type="file" accept="image/*" multiple className="hidden" onChange={e=>setFotos(Array.from(e.target.files||[]).slice(0,8))}/></label>{fotos.length>0&&<div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{fotos.map((f,i)=><div key={i} className="relative"><img src={URL.createObjectURL(f)} alt={`Foto ${i+1}`} className="h-24 w-full rounded-xl object-cover"/><button type="button" onClick={()=>setFotos(xs=>xs.filter((_,j)=>j!==i))} className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white"><X size={13}/></button></div>)}</div>}</div>
    </div><div className="mt-6 flex justify-end gap-2 border-t pt-4"><button type="button" onClick={()=>setShow(false)} className="rounded-xl px-4 py-2 text-sm font-bold text-gray-500">Cancelar</button><button disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-[#18a66b] px-5 py-3 text-sm font-black text-white disabled:opacity-60">{saving&&<Loader2 size={16} className="animate-spin"/>}Guardar equipo</button></div>
   </form></div>}
  </div></main>
