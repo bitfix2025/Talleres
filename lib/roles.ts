@@ -1,27 +1,28 @@
 export type RolUsuario = "ADMIN" | "ENCARGADO" | "TECNICO";
 
-/** Convierte los valores históricos de Supabase al formato que usa la interfaz. */
-export function normalizarRol(rol: unknown): RolUsuario {
-  const valor = String(rol || "").trim().toUpperCase();
-  if (["ADMIN", "ADMINISTRADOR"].includes(valor)) return "ADMIN";
-  if (["ENCARGADO", "RECEPCION", "RECEPCIÓN"].includes(valor)) return "ENCARGADO";
-  return "TECNICO";
+/** Convierte los valores históricos de Supabase y los nombres de la interfaz a un rol único. */
+export function normalizarRol(rol: unknown): RolUsuario | null {
+  const valor = String(rol ?? "").trim().toUpperCase();
+  if (valor === "ADMIN" || valor === "ADMINISTRADOR") return "ADMIN";
+  if (valor === "TECNICO" || valor === "TÉCNICO") return "TECNICO";
+  if (valor === "ENCARGADO" || valor === "RECEPCION" || valor === "RECEPCIÓN" || valor === "RECEPCIONISTA") return "ENCARGADO";
+  return null;
 }
 
-/** Convierte el rol de interfaz al enum public.rol_usuario de Supabase. */
-export function rolParaBaseDatos(rol: RolUsuario | string): "administrador" | "tecnico" | "recepcion" {
-  const valor = normalizarRol(rol);
-  if (valor === "ADMIN") return "administrador";
-  if (valor === "ENCARGADO") return "recepcion";
+/** Valores compatibles con el enum original public.rol_usuario de Supabase. */
+export function rolParaBaseDeDatos(rol: RolUsuario): "administrador" | "tecnico" | "recepcion" {
+  if (rol === "ADMIN") return "administrador";
+  if (rol === "ENCARGADO") return "recepcion";
   return "tecnico";
 }
 
-export function puedeAcceder(rol: RolUsuario | string, pathname: string) {
+export function puedeAcceder(rol: RolUsuario | string | null | undefined, pathname: string) {
   const r = normalizarRol(rol);
+  if (!r) return false;
   if (r === "ADMIN") return true;
   if (r === "TECNICO") return ["/","/reparaciones","/clientes","/equipos"].some(p => pathname === p || pathname.startsWith(p + "/"));
   if (r === "ENCARGADO") return ["/","/reparaciones","/clientes","/equipos","/presupuestos","/inventario","/compras","/ventas"].some(p => pathname === p || pathname.startsWith(p + "/"));
-  return pathname === "/";
+  return false;
 }
 
 export const MENU_POR_ROL: Record<RolUsuario,string[]> = {
