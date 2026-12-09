@@ -18,7 +18,7 @@ type Tecnico = { id:string; nombre:string|null; rol:string|null; activo:boolean 
 type Producto = { id:number; nombre:string; categoria:string|null; marca:string|null; modelo:string|null; sku:string|null; costo:number|null; precio:number|null; stock_actual:number; activo:boolean };
 type Item = { id:number; producto_id:number; cantidad:number; precio_unitario:number; costo_unitario:number; producto:Producto|null };
 type Pago = { id:number; monto:number; monto_usd?:number; metodo_pago:string; concepto?:string|null; observaciones:string|null; fecha_pago?:string; created_at:string };
-type MensajeChat = { id:number; orden_id:number; remitente_id:string; mensaje:string; created_at:string };
+type MensajeChat = { id:number; orden_id:number; remitente_id:string; mensaje:string; created_at:string; adjuntos?:string[]; imagenes?:string[] };
 type Paso = { db:string; key:string; label:string };
 
 const FLUJO:Paso[] = [
@@ -52,6 +52,7 @@ export default function ReparacionDetallePage(){
   const [userIdChat,setUserIdChat]=useState("");
   const [mensajesChat,setMensajesChat]=useState<MensajeChat[]>([]);
   const [textoChat,setTextoChat]=useState("");
+  const [fotosChat,setFotosChat]=useState<File[]>([]);
   const [chatEnviando,setChatEnviando]=useState(false);
   const [chatError,setChatError]=useState("");
   const [avisoChat,setAvisoChat]=useState("");
@@ -105,19 +106,26 @@ export default function ReparacionDetallePage(){
     let activo = true;
     const cargarMensajes = async () => {
       const { data, error: e } = await supabase.from("mensajes_orden")
-        .select("id,orden_id,remitente_id,mensaje,created_at")
+        .select("id,orden_id,remitente_id,mensaje,created_at,adjuntos")
         .eq("orden_id", ordenId).order("created_at", { ascending: true }).limit(150);
       if (!activo) return;
       if (e) { setChatError(e.message); return; }
-      setMensajesChat((data || []) as MensajeChat[]);
+      const filas=(data || []) as MensajeChat[];
+      const rutas=filas.flatMap(m=>m.adjuntos||[]);
+      const firmadas=rutas.length ? await supabase.storage.from("ordenes-reparacion").createSignedUrls(rutas,3600) : {data:[]};
+      const mapa=new Map((firmadas.data||[]).map((x:any)=>[x.path,x.signedUrl]));
+      setMensajesChat(filas.map(m=>({...m,imagenes:(m.adjuntos||[]).map(p=>mapa.get(p)).filter(Boolean) as string[]})));
       await supabase.from("notificaciones_orden").update({ leida: true })
         .eq("usuario_id", userIdChat).eq("orden_id", ordenId).eq("leida", false);
     };
     void cargarMensajes();
     const canal = supabase.channel("chat-orden-" + ordenId)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensajes_orden", filter: "orden_id=eq." + ordenId }, (payload) => {
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensajes_orden", filter: "orden_id=eq." + ordenId }, async (payload) => {
         const nuevo = payload.new as MensajeChat;
-        setMensajesChat((actuales) => actuales.some(m => m.id === nuevo.id) ? actuales : [...actuales, nuevo]);
+        const firmadas=(nuevo.adjuntos||[]).length ? await supabase.storage.from("ordenes-reparacion").createSignedUrls(nuevo.adjuntos||[],3600) : {data:[]};
+        const mapa=new Map((firmadas.data||[]).map((x:any)=>[x.path,x.signedUrl]));
+        const conImagenes={...nuevo,imagenes:(nuevo.adjuntos||[]).map(p=>mapa.get(p)).filter(Boolean) as string[]};
+        setMensajesChat((actuales) => actuales.some(m => m.id === nuevo.id) ? actuales : [...actuales, conImagenes]);
         if (nuevo.remitente_id !== userIdChat) {
           setAvisoChat("Tenés un mensaje nuevo en esta reparación.");
           if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
@@ -130,17 +138,31 @@ export default function ReparacionDetallePage(){
 
   const enviarMensajeChat = async () => {
     const mensaje = textoChat.trim();
-    if (!mensaje || !userIdChat || chatEnviando) return;
+    if ((!mensaje && fotosChat.length===0) || !userIdChat || chatEnviando) return;
     setChatEnviando(true); setChatError("");
-    const { data, error: e } = await supabase.from("mensajes_orden")
-      .insert({ orden_id: ordenId, remitente_id: userIdChat, mensaje })
-      .select("id,orden_id,remitente_id,mensaje,created_at").single();
-    if (e) setChatError(e.message);
-    else {
-      if (data) setMensajesChat((actuales) => actuales.some(m => m.id === data.id) ? actuales : [...actuales, data as MensajeChat]);
-      setTextoChat("");
-    }
-    setChatEnviando(false);
+    try {
+      if(fotosChat.some(f=>!f.type.startsWith("image/"))) throw new Error("Solo podés adjuntar imágenes.");
+      if(fotosChat.some(f=>f.size>10*1024*1024)) throw new Error("Cada imagen debe pesar menos de 10 MB.");
+      const rutas:string[]=[];
+      for(const archivo of fotosChat){
+        const ext=(archivo.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+        const ruta=ordenId+"/"+userIdChat+"/"+crypto.randomUUID()+"."+ext;
+        const {error:subida}=await supabase.storage.from("ordenes-reparacion").upload(ruta,archivo,{contentType:archivo.type,upsert:false});
+        if(subida) throw new Error(subida.message);
+        rutas.push(ruta);
+      }
+      const { data, error: e } = await supabase.from("mensajes_orden")
+        .insert({ orden_id: ordenId, remitente_id: userIdChat, mensaje: mensaje||"Fotos del avance de la reparación.", adjuntos:rutas })
+        .select("id,orden_id,remitente_id,mensaje,created_at,adjuntos").single();
+      if(e) throw new Error(e.message);
+      if(data){
+        const firmadas=rutas.length ? await supabase.storage.from("ordenes-reparacion").createSignedUrls(rutas,3600) : {data:[]};
+        const imagenes=(firmadas.data||[]).map((x:any)=>x.signedUrl).filter(Boolean);
+        setMensajesChat(actuales=>actuales.some(m=>m.id===data.id)?actuales:[...actuales,{...data,imagenes} as MensajeChat]);
+      }
+      setTextoChat("");setFotosChat([]);
+    } catch(e) { setChatError(e instanceof Error?e.message:String(e)); }
+    finally { setChatEnviando(false); }
   };
 
   const activarAvisosChat = async () => {
@@ -248,7 +270,7 @@ export default function ReparacionDetallePage(){
       <div className="mt-5 flex flex-wrap gap-3"><button onClick={()=>router.push(`/reparaciones/${orden.id}/comprobante?tipo=${comprobanteRetiro.toLowerCase()}`)} className="inline-flex items-center gap-2 rounded-xl bg-[#16a34a] px-5 py-3 text-sm font-bold text-white"><Printer size={17}/> Imprimir comprobante de entrega</button></div>
     </section>}
 
-    {!esTecnico&&normalizar(orden.estado)==="EN REPARACION"&&<div className="mt-5"><button disabled={guardando} onClick={()=>cambiarEstado("LISTO PARA ENTREGAR")} className="inline-flex items-center gap-2 rounded-xl bg-[#16a34a] px-5 py-3 text-sm font-bold text-white"><Check size={17}/> Marcar listo para entregar</button></div>}
+    {normalizar(orden.estado)==="EN REPARACION"&&<div className="mt-5 rounded-2xl border border-green-200 bg-green-50 p-5"><div className="mb-3"><p className="text-sm font-black text-green-900">{esTecnico?"¿Terminaste la reparación?":"Reparación en curso"}</p><p className="mt-1 text-xs text-green-800">{esTecnico?"Cuando hayas terminado el trabajo, marcá la orden como lista para que recepción pueda coordinar la entrega.":"Podés marcar la reparación como lista cuando el técnico confirme que terminó."}</p></div><button disabled={guardando} onClick={()=>cambiarEstado("LISTO PARA ENTREGAR")} className="inline-flex items-center gap-2 rounded-xl bg-[#16a34a] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#15803d] disabled:opacity-50"><Check size={17}/> {guardando?"Actualizando...":"Marcar reparación como terminada"}</button></div>}
 
     {mensaje&&<div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-700">{mensaje}</div>}{error&&<div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
 
@@ -286,7 +308,8 @@ export default function ReparacionDetallePage(){
               return <div key={m.id} className={propio ? "flex justify-end" : "flex justify-start"}>
                 <div className={"max-w-[85%] rounded-2xl px-4 py-3 shadow-sm " + (propio ? "rounded-br-md bg-green-100 text-green-950" : "rounded-bl-md border border-gray-200 bg-white text-gray-800")}>
                   <p className="mb-1 text-[11px] font-black opacity-60">{emisor}</p>
-                  <p className="whitespace-pre-wrap break-words text-sm">{m.mensaje}</p>
+                  {m.mensaje&&<p className="whitespace-pre-wrap break-words text-sm">{m.mensaje}</p>}
+                  {(m.imagenes||[]).length>0&&<div className="mt-2 grid grid-cols-2 gap-2">{m.imagenes!.map((url,i)=><a key={i} href={url} target="_blank" rel="noreferrer"><img src={url} alt="Foto del avance de reparación" className="max-h-48 w-full rounded-lg border border-black/10 object-cover"/></a>)}</div>}
                   <p className="mt-2 text-right text-[10px] opacity-50">{fecha(m.created_at)}</p>
                 </div>
               </div>;
@@ -294,11 +317,19 @@ export default function ReparacionDetallePage(){
           }
         </div>
         {chatError && <p className="mt-3 rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-700">{chatError}</p>}
-        <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(e)=>{e.preventDefault();void enviarMensajeChat();}}>
-          <input value={textoChat} onChange={e=>setTextoChat(e.target.value)} maxLength={3000} placeholder="Escribí un mensaje para recepción o el técnico..." className="h-12 min-w-0 flex-1 rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"/>
-          <button type="submit" disabled={!textoChat.trim()||chatEnviando} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-5 text-sm font-bold text-white hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50">
-            {chatEnviando ? <Loader2 size={17} className="animate-spin"/> : <Send size={17}/>} Enviar
-          </button>
+        <form className="mt-4 space-y-3" onSubmit={(e)=>{e.preventDefault();void enviarMensajeChat();}}>
+          <textarea value={textoChat} onChange={e=>setTextoChat(e.target.value)} maxLength={3000} rows={2} placeholder="Escribí un mensaje sobre el avance de la reparación..." className="w-full min-w-0 rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"/>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-gray-200 px-4 text-sm font-bold text-gray-700 hover:border-green-400 hover:text-green-700">
+              <ImageIcon size={17}/> Adjuntar fotos
+              <input type="file" accept="image/*" multiple className="hidden" onChange={e=>setFotosChat(Array.from(e.target.files||[]).slice(0,6))}/>
+            </label>
+            <span className="text-xs text-gray-400">Hasta 6 imágenes · 10 MB cada una</span>
+            <button type="submit" disabled={(!textoChat.trim()&&fotosChat.length===0)||chatEnviando} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-5 text-sm font-bold text-white hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50">
+              {chatEnviando ? <Loader2 size={17} className="animate-spin"/> : <Send size={17}/>} Enviar
+            </button>
+          </div>
+          {fotosChat.length>0&&<div className="flex flex-wrap gap-2">{fotosChat.map((f,i)=><span key={i} className="rounded-lg bg-green-50 px-3 py-2 text-xs font-semibold text-green-800">{f.name}</span>)}<button type="button" onClick={()=>setFotosChat([])} className="text-xs font-bold text-red-600">Quitar fotos</button></div>}
         </form>
         <p className="mt-2 text-[11px] text-gray-400">Los mensajes quedan guardados en esta orden. Al llegar uno nuevo, aparece un aviso en pantalla; si activás los avisos del navegador, también recibirás una notificación de escritorio.</p>
       </section>

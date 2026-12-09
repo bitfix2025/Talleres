@@ -37,6 +37,7 @@ export default function NuevaReparacionPage() {
   const [observaciones, setObservaciones] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [paso, setPaso] = useState(1);
 
   useEffect(() => {
     const cargarClientes = async () => {
@@ -144,6 +145,14 @@ export default function NuevaReparacionPage() {
     setModoNuevoEquipo(false);
   };
 
+  const avanzar = () => {
+    setError("");
+    if (paso === 1 && !clienteNombre.trim()) { setError("Ingresá o seleccioná un cliente para continuar."); return; }
+    if (paso === 2 && (!modelo.trim() || (tipoEquipo === "OTRA" && !marcaOtra.trim()))) { setError(tipoEquipo === "OTRA" && !marcaOtra.trim() ? "Ingresá la marca del equipo." : "Ingresá el modelo del equipo."); return; }
+    if (paso === 3 && !fallaReportada.trim()) { setError("Indicá el problema reportado por el cliente."); return; }
+    setPaso((actual) => Math.min(actual + 1, 4));
+  };
+
   const continuar = async () => {
     setError("");
     if (!clienteSeleccionado && !modoNuevoCliente && !clienteNombre.trim()) {
@@ -237,12 +246,14 @@ export default function NuevaReparacionPage() {
           <div className="bg-gradient-to-r from-green-50 to-white p-6 md:p-8">
             <p className="text-xs font-black uppercase tracking-[0.2em] text-green-700">Recepción</p>
             <h1 className="mt-1 text-3xl font-black">Nueva reparación</h1>
-            <p className="mt-2 text-sm text-gray-500">Buscá al cliente y reutilizá su equipo antes de crear registros nuevos.</p>
+            <p className="mt-2 text-sm text-gray-500">Ingreso guiado del equipo · los datos se guardan al confirmar la recepción.</p>
+            <div className="mt-7 grid grid-cols-4 gap-2">{[{n:1,t:"Cliente"},{n:2,t:"Equipo"},{n:3,t:"Problema"},{n:4,t:"Confirmar"}].map((item) => <button key={item.n} type="button" onClick={() => item.n < paso ? setPaso(item.n) : undefined} className="text-left"><div className={`mb-2 h-1.5 rounded-full ${paso >= item.n ? "bg-green-600" : "bg-gray-200"}`} /><span className={`text-[11px] font-bold sm:text-xs ${paso === item.n ? "text-green-700" : paso > item.n ? "text-gray-700" : "text-gray-400"}`}>{String(item.n).padStart(2,"0")} · {item.t}</span></button>)}</div>
           </div>
 
           <div className="p-5 md:p-8">
-            <section>
-              <div className="flex items-center justify-between"><div><h2 className="text-lg font-black">1. Cliente</h2><p className="mt-1 text-xs text-gray-500">Primero buscá si ya existe.</p></div><UserRound className="text-green-700" size={21}/></div>
+            {paso === 1 && <section>
+              <div className="mb-5"><p className="text-xs font-bold uppercase tracking-wider text-green-700">Paso 1 de 4</p><h2 className="mt-1 text-xl font-black">¿Quién trae el equipo?</h2><p className="mt-1 text-sm text-gray-500">Buscá al cliente para recuperar sus datos y equipos anteriores.</p></div>
+              <div className="flex items-center justify-between"><div><h2 className="text-lg font-black">Cliente</h2><p className="mt-1 text-xs text-gray-500">Primero buscá si ya existe.</p></div><UserRound className="text-green-700" size={21}/></div>
 
               {!clienteSeleccionado && !modoNuevoCliente ? (
                 <div className="mt-4">
@@ -273,10 +284,11 @@ export default function NuevaReparacionPage() {
                   )}
                 </div>
               )}
-            </section>
+            </section>}
 
-            <section className="mt-8 border-t border-gray-100 pt-8">
-              <div className="flex items-center justify-between"><div><h2 className="text-lg font-black">2. Equipo</h2><p className="mt-1 text-xs text-gray-500">{clienteSeleccionado ? "Seleccioná uno de sus equipos o agregá uno nuevo." : "Completá los datos del equipo."}</p></div><Smartphone className="text-green-700" size={21}/></div>
+            {paso === 2 && <section className="mt-2">
+              <div className="mb-5"><p className="text-xs font-bold uppercase tracking-wider text-green-700">Paso 2 de 4</p><h2 className="mt-1 text-xl font-black">Identificá el equipo</h2><p className="mt-1 text-sm text-gray-500">Seleccioná un equipo registrado o cargá uno nuevo.</p></div>
+              <div className="flex items-center justify-between"><div><h2 className="text-lg font-black">Equipo</h2><p className="mt-1 text-xs text-gray-500">{clienteSeleccionado ? "Seleccioná uno de sus equipos o agregá uno nuevo." : "Completá los datos del equipo."}</p></div><Smartphone className="text-green-700" size={21}/></div>
 
               {clienteSeleccionado && !modoNuevoEquipo && equipos.length > 0 && !equipoSeleccionado ? (
                 <div className="mt-4 space-y-2">{equipos.map(e => <button key={e.id} onClick={() => seleccionarEquipo(e)} className="flex w-full items-center justify-between rounded-2xl border border-gray-200 p-4 text-left hover:border-green-300 hover:bg-green-50/40"><div><p className="font-bold">{e.marca ? e.marca + " " : ""}{e.modelo}</p><p className="mt-1 text-xs text-gray-500">{e.imei ? "IMEI: " + e.imei : "IMEI no registrado"}{e.bateria_porcentaje != null ? " · Batería " + e.bateria_porcentaje + "%" : ""}</p></div><span className="text-xs font-bold text-green-700">Usar equipo →</span></button>)}<button onClick={prepararNuevoEquipo} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-green-300 p-4 text-sm font-bold text-green-700 hover:bg-green-50"><Plus size={17}/> Agregar otro equipo</button></div>
@@ -293,18 +305,21 @@ export default function NuevaReparacionPage() {
                    </div></div>}
                 </div>
               )}
-            </section>
+            </section>}
 
-            <section className="mt-8 border-t border-gray-100 pt-8">
-              <div className="flex items-center gap-2"><h2 className="text-lg font-black">3. Motivo del ingreso</h2><AlertTriangle className="text-amber-500" size={19}/></div>
+            {paso === 3 && <section className="mt-2">
+              <div className="mb-5"><p className="text-xs font-bold uppercase tracking-wider text-green-700">Paso 3 de 4</p><h2 className="mt-1 text-xl font-black">¿Qué problema informa el cliente?</h2><p className="mt-1 text-sm text-gray-500">Describí lo que manifiesta el cliente. El diagnóstico técnico se registra después.</p></div>
+              <div className="flex items-center gap-2"><h2 className="text-lg font-black">Motivo del ingreso</h2><AlertTriangle className="text-amber-500" size={19}/></div>
               <div className="mt-4 grid gap-3"><textarea value={fallaReportada} onChange={e=>setFallaReportada(e.target.value)} rows={4} placeholder="Problema reportado por el cliente *" className="resize-none rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-green-500 focus:bg-white"/><textarea value={observaciones} onChange={e=>setObservaciones(e.target.value)} rows={3} placeholder="Observaciones: golpes, rayones, accesorios entregados, etc." className="resize-none rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-green-500 focus:bg-white"/></div>
-            </section>
+            </section>}
+
+            {paso === 4 && <section className="mt-2"><p className="text-xs font-bold uppercase tracking-wider text-green-700">Paso 4 de 4</p><h2 className="mt-1 text-xl font-black">Revisá los datos de recepción</h2><p className="mt-1 text-sm text-gray-500">Confirmá la información antes de crear la orden.</p><div className="mt-5 grid gap-3 md:grid-cols-2"><div className="rounded-2xl border border-gray-200 p-4"><p className="text-xs font-bold uppercase text-gray-400">Cliente</p><p className="mt-2 font-bold">{clienteNombre || "Sin nombre"}</p><p className="text-sm text-gray-500">DNI: {clienteDni || "—"} · {clienteTelefono || "Sin teléfono"}</p></div><div className="rounded-2xl border border-gray-200 p-4"><p className="text-xs font-bold uppercase text-gray-400">Equipo</p><p className="mt-2 font-bold">{tipoEquipo === "APPLE" ? "Apple" : marcaOtra} {modelo}</p><p className="text-sm text-gray-500">{imei ? `IMEI: ${imei}` : "Sin IMEI"} · {color || "Color no indicado"}</p></div><div className="rounded-2xl border border-gray-200 p-4 md:col-span-2"><p className="text-xs font-bold uppercase text-gray-400">Problema informado</p><p className="mt-2 whitespace-pre-wrap text-sm text-gray-800">{fallaReportada || "Sin descripción"}</p>{observaciones && <><p className="mt-4 text-xs font-bold uppercase text-gray-400">Observaciones de recepción</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{observaciones}</p></>}</div></div><div className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">Al confirmar se creará la orden con estado RECIBIDO y pasarás al checklist de estado físico del equipo.</div></section>}
 
             {error && <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
-            <div className="mt-8 flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:justify-end">
-              <button onClick={() => router.push("/reparaciones")} disabled={guardando} className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-bold text-gray-600 hover:bg-gray-50">Cancelar</button>
-              <button onClick={continuar} disabled={guardando} className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-green-700 disabled:opacity-50">{guardando ? "Guardando..." : <><CheckCircle2 size={17}/> Continuar al checklist</>}</button>
+            <div className="mt-8 flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <button onClick={() => paso === 1 ? router.push("/reparaciones") : setPaso((actual) => Math.max(actual - 1, 1))} disabled={guardando} className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-bold text-gray-600 hover:bg-gray-50">{paso === 1 ? "Cancelar" : "Volver"}</button>
+              {paso < 4 ? <button onClick={avanzar} disabled={guardando} className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-green-700 disabled:opacity-50">Continuar <span aria-hidden="true">→</span></button> : <button onClick={continuar} disabled={guardando} className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-green-700 disabled:opacity-50">{guardando ? "Guardando..." : <><CheckCircle2 size={17}/> Confirmar recepción</>}</button>}
             </div>
           </div>
         </div>
