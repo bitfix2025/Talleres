@@ -18,7 +18,7 @@ type Tecnico = { id:string; nombre:string|null; rol:string|null; activo:boolean 
 type Producto = { id:number; nombre:string; categoria:string|null; marca:string|null; modelo:string|null; sku:string|null; costo:number|null; precio:number|null; stock_actual:number; activo:boolean };
 type Item = { id:number; producto_id:number; cantidad:number; precio_unitario:number; costo_unitario:number; producto:Producto|null };
 type Pago = { id:number; monto:number; monto_usd?:number; metodo_pago:string; concepto?:string|null; observaciones:string|null; fecha_pago?:string; created_at:string };
-type MensajeChat = { id:number; orden_id:number; remitente_id:string; mensaje:string; created_at:string };
+type MensajeChat = { id:number; orden_id:number; remitente_id:string; mensaje:string; created_at:string; adjuntos?:string[]; imagenes?:string[] };
 type Paso = { db:string; key:string; label:string };
 
 const FLUJO:Paso[] = [
@@ -52,6 +52,7 @@ export default function ReparacionDetallePage(){
   const [userIdChat,setUserIdChat]=useState("");
   const [mensajesChat,setMensajesChat]=useState<MensajeChat[]>([]);
   const [textoChat,setTextoChat]=useState("");
+  const [fotosChat,setFotosChat]=useState<File[]>([]);
   const [chatEnviando,setChatEnviando]=useState(false);
   const [chatError,setChatError]=useState("");
   const [avisoChat,setAvisoChat]=useState("");
@@ -105,11 +106,15 @@ export default function ReparacionDetallePage(){
     let activo = true;
     const cargarMensajes = async () => {
       const { data, error: e } = await supabase.from("mensajes_orden")
-        .select("id,orden_id,remitente_id,mensaje,created_at")
+        .select("id,orden_id,remitente_id,mensaje,created_at,adjuntos")
         .eq("orden_id", ordenId).order("created_at", { ascending: true }).limit(150);
       if (!activo) return;
       if (e) { setChatError(e.message); return; }
-      setMensajesChat((data || []) as MensajeChat[]);
+      const filas=(data || []) as MensajeChat[];
+      const rutas=filas.flatMap(m=>m.adjuntos||[]);
+      const firmadas=rutas.length ? await supabase.storage.from("ordenes-reparacion").createSignedUrls(rutas,3600) : {data:[]};
+      const mapa=new Map((firmadas.data||[]).map((x:any)=>[x.path,x.signedUrl]));
+      setMensajesChat(filas.map(m=>({...m,imagenes:(m.adjuntos||[]).map(p=>mapa.get(p)).filter(Boolean) as string[]})));
       await supabase.from("notificaciones_orden").update({ leida: true })
         .eq("usuario_id", userIdChat).eq("orden_id", ordenId).eq("leida", false);
     };
@@ -117,7 +122,10 @@ export default function ReparacionDetallePage(){
     const canal = supabase.channel("chat-orden-" + ordenId)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensajes_orden", filter: "orden_id=eq." + ordenId }, (payload) => {
         const nuevo = payload.new as MensajeChat;
-        setMensajesChat((actuales) => actuales.some(m => m.id === nuevo.id) ? actuales : [...actuales, nuevo]);
+        const firmadas=(nuevo.adjuntos||[]).length ? await supabase.storage.from("ordenes-reparacion").createSignedUrls(nuevo.adjuntos||[],3600) : {data:[]};
+        const mapa=new Map((firmadas.data||[]).map((x:any)=>[x.path,x.signedUrl]));
+        const conImagenes={...nuevo,imagenes:(nuevo.adjuntos||[]).map(p=>mapa.get(p)).filter(Boolean) as string[]};
+        setMensajesChat((actuales) => actuales.some(m => m.id === nuevo.id) ? actuales : [...actuales, conImagenes]);
         if (nuevo.remitente_id !== userIdChat) {
           setAvisoChat("Tenés un mensaje nuevo en esta reparación.");
           if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
@@ -130,17 +138,31 @@ export default function ReparacionDetallePage(){
 
   const enviarMensajeChat = async () => {
     const mensaje = textoChat.trim();
-    if (!mensaje || !userIdChat || chatEnviando) return;
+    if ((!mensaje && fotosChat.length===0) || !userIdChat || chatEnviando) return;
     setChatEnviando(true); setChatError("");
-    const { data, error: e } = await supabase.from("mensajes_orden")
-      .insert({ orden_id: ordenId, remitente_id: userIdChat, mensaje })
-      .select("id,orden_id,remitente_id,mensaje,created_at").single();
-    if (e) setChatError(e.message);
-    else {
-      if (data) setMensajesChat((actuales) => actuales.some(m => m.id === data.id) ? actuales : [...actuales, data as MensajeChat]);
-      setTextoChat("");
-    }
-    setChatEnviando(false);
+    try {
+      if(fotosChat.some(f=>!f.type.startsWith("image/"))) throw new Error("Solo podés adjuntar imágenes.");
+      if(fotosChat.some(f=>f.size>10*1024*1024)) throw new Error("Cada imagen debe pesar menos de 10 MB.");
+      const rutas:string[]=[];
+      for(const archivo of fotosChat){
+        const ext=(archivo.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+        const ruta=ordenId+"/"+userIdChat+"/"+crypto.randomUUID()+"."+ext;
+        const {error:subida}=await supabase.storage.from("ordenes-reparacion").upload(ruta,archivo,{contentType:archivo.type,upsert:false});
+        if(subida) throw new Error(subida.message);
+        rutas.push(ruta);
+      }
+      const { data, error: e } = await supabase.from("mensajes_orden")
+        .insert({ orden_id: ordenId, remitente_id: userIdChat, mensaje: mensaje||"Fotos del avance de la reparación.", adjuntos:rutas })
+        .select("id,orden_id,remitente_id,mensaje,created_at,adjuntos").single();
+      if(e) throw new Error(e.message);
+      if(data){
+        const firmadas=rutas.length ? await supabase.storage.from("ordenes-reparacion").createSignedUrls(rutas,3600) : {data:[]};
+        const imagenes=(firmadas.data||[]).map((x:any)=>x.signedUrl).filter(Boolean);
+        setMensajesChat(actuales=>actuales.some(m=>m.id===data.id)?actuales:[...actuales,{...data,imagenes} as MensajeChat]);
+      }
+      setTextoChat("");setFotosChat([]);
+    } catch(e) { setChatError(e instanceof Error?e.message:String(e)); }
+    finally { setChatEnviando(false); }
   };
 
   const activarAvisosChat = async () => {
