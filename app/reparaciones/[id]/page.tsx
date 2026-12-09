@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Check, ClipboardCheck, FileText, Home, Printer, CreditCard,
   ImageIcon, Loader2, Package, Plus, Save, Smartphone, Trash2, User, Wrench,
-  ChevronUp, ChevronDown
+  ChevronUp, ChevronDown, MessageCircle, Send, BellRing
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 
@@ -18,6 +18,7 @@ type Tecnico = { id:string; nombre:string|null; rol:string|null; activo:boolean 
 type Producto = { id:number; nombre:string; categoria:string|null; marca:string|null; modelo:string|null; sku:string|null; costo:number|null; precio:number|null; stock_actual:number; activo:boolean };
 type Item = { id:number; producto_id:number; cantidad:number; precio_unitario:number; costo_unitario:number; producto:Producto|null };
 type Pago = { id:number; monto:number; monto_usd?:number; metodo_pago:string; concepto?:string|null; observaciones:string|null; fecha_pago?:string; created_at:string };
+type MensajeChat = { id:number; orden_id:number; remitente_id:string; mensaje:string; created_at:string };
 type Paso = { db:string; key:string; label:string };
 
 const FLUJO:Paso[] = [
@@ -48,12 +49,20 @@ export default function ReparacionDetallePage(){
   const [manoObra,setManoObra]=useState(""),[seccion,setSeccion]=useState<"diagnostico"|"presupuesto"|"reparacion">("diagnostico"),[cargando,setCargando]=useState(true),[guardando,setGuardando]=useState(false),[error,setError]=useState(""),[mensaje,setMensaje]=useState("");
   const [comprobanteRetiro,setComprobanteRetiro]=useState<"COMPROBANTE"|"TICKET"|"FACTURA">("COMPROBANTE");
   const [rolUsuario,setRolUsuario]=useState<string>("");
+  const [userIdChat,setUserIdChat]=useState("");
+  const [mensajesChat,setMensajesChat]=useState<MensajeChat[]>([]);
+  const [textoChat,setTextoChat]=useState("");
+  const [chatEnviando,setChatEnviando]=useState(false);
+  const [chatError,setChatError]=useState("");
+  const [avisoChat,setAvisoChat]=useState("");
+  const [notificacionesHabilitadas,setNotificacionesHabilitadas]=useState(false);
   const esTecnico=rolUsuario==="TECNICO";
 
   const cargar=async()=>{
     setCargando(true);setError("");
     const {data:{user},error:authError}=await supabase.auth.getUser();
     if(authError||!user){setError("No hay una sesión válida.");setOrden(null);setCargando(false);return;}
+    setUserIdChat(user.id);
     const {data:perfil,error:perfilError}=await supabase.from("perfiles").select("rol,activo").eq("id",user.id).maybeSingle();
     if(perfilError||!perfil||perfil.activo!==true){setError("No se pudo verificar el perfil del usuario.");setOrden(null);setCargando(false);return;}
     const rol=String(perfil.rol||"").toUpperCase();setRolUsuario(rol);
@@ -89,6 +98,60 @@ export default function ReparacionDetallePage(){
     setCargando(false);
   };
   useEffect(()=>{if(ordenId>0)void cargar();},[ordenId]);
+
+
+  useEffect(() => {
+    if (!orden || !userIdChat) return;
+    let activo = true;
+    const cargarMensajes = async () => {
+      const { data, error: e } = await supabase.from("mensajes_orden")
+        .select("id,orden_id,remitente_id,mensaje,created_at")
+        .eq("orden_id", ordenId).order("created_at", { ascending: true }).limit(150);
+      if (!activo) return;
+      if (e) { setChatError(e.message); return; }
+      setMensajesChat((data || []) as MensajeChat[]);
+      await supabase.from("notificaciones_orden").update({ leida: true })
+        .eq("usuario_id", userIdChat).eq("orden_id", ordenId).eq("leida", false);
+    };
+    void cargarMensajes();
+    const canal = supabase.channel("chat-orden-" + ordenId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensajes_orden", filter: "orden_id=eq." + ordenId }, (payload) => {
+        const nuevo = payload.new as MensajeChat;
+        setMensajesChat((actuales) => actuales.some(m => m.id === nuevo.id) ? actuales : [...actuales, nuevo]);
+        if (nuevo.remitente_id !== userIdChat) {
+          setAvisoChat("Tenés un mensaje nuevo en esta reparación.");
+          if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+            new Notification("Talleres · Orden #" + ordenId, { body: nuevo.mensaje });
+          }
+        }
+      }).subscribe();
+    return () => { activo = false; void supabase.removeChannel(canal); };
+  }, [ordenId, userIdChat, Boolean(orden)]);
+
+  const enviarMensajeChat = async () => {
+    const mensaje = textoChat.trim();
+    if (!mensaje || !userIdChat || chatEnviando) return;
+    setChatEnviando(true); setChatError("");
+    const { data, error: e } = await supabase.from("mensajes_orden")
+      .insert({ orden_id: ordenId, remitente_id: userIdChat, mensaje })
+      .select("id,orden_id,remitente_id,mensaje,created_at").single();
+    if (e) setChatError(e.message);
+    else {
+      if (data) setMensajesChat((actuales) => actuales.some(m => m.id === data.id) ? actuales : [...actuales, data as MensajeChat]);
+      setTextoChat("");
+    }
+    setChatEnviando(false);
+  };
+
+  const activarAvisosChat = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setChatError("Este navegador no admite notificaciones de escritorio.");
+      return;
+    }
+    const permiso = await Notification.requestPermission();
+    setNotificacionesHabilitadas(permiso === "granted");
+    if (permiso !== "granted") setChatError("No se habilitaron las notificaciones del navegador. Los avisos dentro de Talleres seguirán funcionando.");
+  };
 
   const posicion=useMemo(()=>{const k=normalizar(orden?.estado);const a:Record<string,string>={PRESUPUESTO:"PRESUPUESTADO","ESPERANDO REPUESTO":"ESPERANDO APROBACION",REPARADO:"LISTO PARA ENTREGAR"};return FLUJO.findIndex(p=>p.key===(a[k]||k));},[orden?.estado]);
   const siguiente=posicion>=0&&posicion<FLUJO.length-1?FLUJO[posicion+1]:null;
@@ -204,6 +267,42 @@ export default function ReparacionDetallePage(){
           <button disabled={guardando} onClick={async()=>{if(!orden)return;setGuardando(true);setError("");const{error:e}=await supabase.from("ordenes_reparacion").update({tecnico_id:tecnicoId||null}).eq("id",orden.id);if(e)setError(e.message);else{setMensaje(tecnicoId?"Técnico asignado correctamente.":"Técnico desasignado.");await supabase.rpc("registrar_historial_reparacion",{p_orden_id:orden.id,p_tipo:"TECNICO",p_estado_anterior:orden.estado,p_estado_nuevo:orden.estado,p_descripcion:tecnicoId?"Técnico asignado: "+(tecnicos.find(t=>t.id===tecnicoId)?.nombre||tecnicoId):"Técnico desasignado."});}setGuardando(false);}} className="h-11 rounded-xl bg-[#16a34a] px-5 text-sm font-bold text-white hover:bg-[#15803d]">Guardar técnico</button>
         </div>
       </section>}
+      <section id="chat-orden" className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-50 text-green-700"><MessageCircle size={22}/></span>
+            <div><h2 className="text-xl font-black">Comunicación de la orden</h2><p className="text-sm text-gray-500">Chat privado entre recepción y técnico asignado.</p></div>
+          </div>
+          <button type="button" onClick={activarAvisosChat} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-600 hover:border-green-300 hover:text-green-700">
+            <BellRing size={15}/>{notificacionesHabilitadas ? "Avisos activados" : "Activar avisos"}
+          </button>
+        </div>
+        {avisoChat && <div className="mt-4 flex items-center justify-between rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800"><span>{avisoChat}</span><button onClick={()=>setAvisoChat("")} className="ml-3 text-xs font-bold">Cerrar</button></div>}
+        <div className="mt-5 max-h-[420px] min-h-[180px] space-y-3 overflow-y-auto rounded-xl border border-gray-100 bg-gray-50 p-4">
+          {mensajesChat.length === 0 ? <div className="flex h-[150px] flex-col items-center justify-center text-center"><MessageCircle size={28} className="text-gray-300"/><p className="mt-3 text-sm font-bold text-gray-500">Todavía no hay mensajes</p><p className="mt-1 text-xs text-gray-400">Usá este espacio para coordinar esta reparación.</p></div> :
+            mensajesChat.map(m => {
+              const propio = m.remitente_id === userIdChat;
+              const emisor = propio ? "Vos" : esTecnico ? "Recepción" : "Técnico";
+              return <div key={m.id} className={propio ? "flex justify-end" : "flex justify-start"}>
+                <div className={"max-w-[85%] rounded-2xl px-4 py-3 shadow-sm " + (propio ? "rounded-br-md bg-green-100 text-green-950" : "rounded-bl-md border border-gray-200 bg-white text-gray-800")}>
+                  <p className="mb-1 text-[11px] font-black opacity-60">{emisor}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm">{m.mensaje}</p>
+                  <p className="mt-2 text-right text-[10px] opacity-50">{fecha(m.created_at)}</p>
+                </div>
+              </div>;
+            })
+          }
+        </div>
+        {chatError && <p className="mt-3 rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-700">{chatError}</p>}
+        <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={(e)=>{e.preventDefault();void enviarMensajeChat();}}>
+          <input value={textoChat} onChange={e=>setTextoChat(e.target.value)} maxLength={3000} placeholder="Escribí un mensaje para recepción o el técnico..." className="h-12 min-w-0 flex-1 rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"/>
+          <button type="submit" disabled={!textoChat.trim()||chatEnviando} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#16a34a] px-5 text-sm font-bold text-white hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50">
+            {chatEnviando ? <Loader2 size={17} className="animate-spin"/> : <Send size={17}/>} Enviar
+          </button>
+        </form>
+        <p className="mt-2 text-[11px] text-gray-400">Los mensajes quedan guardados en esta orden. Al llegar uno nuevo, aparece un aviso en pantalla; si activás los avisos del navegador, también recibirás una notificación de escritorio.</p>
+      </section>
+
       <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
           <div><p className="text-xs font-bold uppercase text-gray-400">Cliente</p><p className="mt-1 text-lg font-bold">{orden.cliente?.nombre||"Sin nombre"}</p><p className="text-sm text-gray-500">{orden.cliente?.telefono||"Sin teléfono"}</p></div>
