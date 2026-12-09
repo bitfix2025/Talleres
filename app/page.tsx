@@ -42,6 +42,7 @@ export default function Home() {
   const [rol, setRol] = useState<RolUsuario>("TECNICO");
   const [ordenes, setOrdenes] = useState<any[]>([]);
   const [cargandoReparaciones, setCargandoReparaciones] = useState(true);
+  const [notificacionesPendientes, setNotificacionesPendientes] = useState(0);
 
   useEffect(() => {
     const cargarReparaciones = async () => {
@@ -67,6 +68,22 @@ export default function Home() {
   const [saludo, setSaludo] = useState("Buenos días");
   useEffect(() => { const actualizarSaludo = () => { const h = new Date().getHours(); setSaludo(h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 19 ? "Buenas tardes" : "Buenas noches"); }; actualizarSaludo(); const id = window.setInterval(actualizarSaludo, 60000); return () => window.clearInterval(id); }, []);
   useEffect(()=>{(async()=>{const {data:{user}}=await supabase.auth.getUser(); if(!user)return; const {data}=await supabase.from("perfiles").select("rol,activo").eq("id",user.id).maybeSingle(); if(data?.activo===false){await supabase.auth.signOut();router.replace("/login");return;} const rolNormalizado=normalizarRol(data?.rol); if(rolNormalizado)setRol(rolNormalizado)})()},[router]);
+
+  useEffect(() => {
+    let canal: ReturnType<typeof supabase.channel> | null = null;
+    let activo = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!activo || !user) return;
+      const actualizar = async () => {
+        const { count } = await supabase.from("notificaciones_tecnico").select("id", { count: "exact", head: true }).eq("tecnico_id", user.id).eq("leida", false);
+        if (activo) setNotificacionesPendientes(count || 0);
+      };
+      await actualizar();
+      canal = supabase.channel("campana-tecnico-" + user.id).on("postgres_changes", { event: "*", schema: "public", table: "notificaciones_tecnico", filter: "tecnico_id=eq." + user.id }, actualizar).subscribe();
+    })();
+    return () => { activo = false; if (canal) void supabase.removeChannel(canal); };
+  }, []);
 
   const permitido=(ruta:string)=>puedeAcceder(rol,ruta);
   const irA = (ruta: string) => { if(!permitido(ruta)) return;
@@ -167,6 +184,13 @@ export default function Home() {
                 icon={<Wrench size={18} />}
                 label="Reparaciones"
                 onClick={() => irA("/reparaciones")}
+              />
+
+              <SidebarItem
+                icon={<ClipboardCheck size={18} />}
+                label="Mis reparaciones"
+                onClick={() => irA("/mis-reparaciones")}
+                visible={String(rol).toUpperCase() === "TECNICO"}
               />
 
               <SidebarItem
@@ -346,16 +370,12 @@ export default function Home() {
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() =>
-                    setNotificacionesAbiertas(
-                      !notificacionesAbiertas
-                    )
-                  }
+                  onClick={() => { setNotificacionesAbiertas(false); irA(rol === "TECNICO" ? "/mis-reparaciones" : "/reparaciones"); }}
                   className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white transition hover:border-gray-300 hover:bg-gray-50 active:scale-95"
                 >
                   <Bell size={18} />
 
-                  <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#18a66b]" />
+                  {notificacionesPendientes > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-black text-white">{notificacionesPendientes > 9 ? "9+" : notificacionesPendientes}</span>}
                 </button>
 
                 {notificacionesAbiertas && (

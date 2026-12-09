@@ -24,7 +24,7 @@ export function puedeAcceder(rol: RolUsuario | string | null | undefined, pathna
   if (r === "TECNICO" && (pathname === "/reparaciones/nueva" || pathname.startsWith("/reparaciones/nueva/") || /\/comprobante(?:\/|$)/.test(pathname) || /\/presupuesto(?:\/|$)/.test(pathname))) return false;
 
   const rutas: Record<Exclude<RolUsuario, "ADMIN">, string[]> = {
-    TECNICO: ["/", "/reparaciones", "/clientes", "/equipos"],
+    TECNICO: ["/", "/mis-reparaciones", "/reparaciones", "/clientes", "/equipos"],
     ENCARGADO: ["/", "/reparaciones", "/clientes", "/equipos", "/presupuestos"],
   };
 
@@ -34,5 +34,5 @@ export function puedeAcceder(rol: RolUsuario | string | null | undefined, pathna
 export const MENU_POR_ROL: Record<RolUsuario, string[]> = {
   ADMIN: ["/", "/reparaciones", "/clientes", "/equipos", "/inventario", "/compras", "/ventas", "/presupuestos", "/reportes", "/facturacion", "/configuracion"],
   ENCARGADO: ["/", "/reparaciones", "/clientes", "/equipos", "/presupuestos"],
-  TECNICO: ["/", "/reparaciones", "/clientes", "/equipos"],
+  TECNICO: ["/", "/mis-reparaciones", "/reparaciones", "/clientes", "/equipos"],
 };
