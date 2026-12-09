@@ -76,12 +76,16 @@ export default function ReparacionDetallePage(){
      setTecnicos((td||[]) as Tecnico[]);
     setTecnicoId((data as any).tecnico_id||"");
     const {data:fd}=await supabase.from("fotos_recepcion").select("id,tipo,url").eq("orden_id",ordenId).order("id");setFotos((fd||[]) as Foto[]);
-    const {data:pd,error:pe}=await supabase.from("productos").select("id,nombre,categoria,marca,modelo,sku,costo,precio,stock_actual,activo").eq("taller_id",data.taller_id||1).eq("activo",true).order("nombre");
-    if(!pe)setProductos((pd||[]) as Producto[]);
-    const {data:pg,error:pge}=await supabase.from("pagos_reparacion").select("id,monto,monto_usd,metodo_pago,concepto,observaciones,fecha_pago,created_at").eq("orden_id",ordenId).order("created_at",{ascending:false});
-    if(!pge)setPagos((pg||[]) as Pago[]);
-    const {data:id,error:ie}=await supabase.from("presupuesto_reparacion_items").select("id,producto_id,cantidad,precio_unitario,costo_unitario").eq("orden_id",ordenId).order("id");
-    if(!ie){const lista=(id||[]) as Omit<Item,"producto">[];setItems(lista.map(x=>({...x,producto:(pd||[]).find((p:any)=>p.id===x.producto_id)||null})));}else if(!ie.message.includes("does not exist")){setError(`No se pudieron cargar los repuestos: ${ie.message}`);}
+    if(rol!=="TECNICO"){
+      const {data:pd,error:pe}=await supabase.from("productos").select("id,nombre,categoria,marca,modelo,sku,costo,precio,stock_actual,activo").eq("taller_id",data.taller_id||1).eq("activo",true).order("nombre");
+      if(!pe)setProductos((pd||[]) as Producto[]);
+      const {data:pg,error:pge}=await supabase.from("pagos_reparacion").select("id,monto,monto_usd,metodo_pago,concepto,observaciones,fecha_pago,created_at").eq("orden_id",ordenId).order("created_at",{ascending:false});
+      if(!pge)setPagos((pg||[]) as Pago[]);
+      const {data:id,error:ie}=await supabase.from("presupuesto_reparacion_items").select("id,producto_id,cantidad,precio_unitario,costo_unitario").eq("orden_id",ordenId).order("id");
+      if(!ie){const lista=(id||[]) as Omit<Item,"producto">[];setItems(lista.map(x=>({...x,producto:(pd||[]).find((p:any)=>p.id===x.producto_id)||null})));}else if(!ie.message.includes("does not exist")){setError(`No se pudieron cargar los repuestos: ${ie.message}`);}
+    }else{
+      setProductos([]);setPagos([]);setItems([]);
+    }
     setCargando(false);
   };
   useEffect(()=>{if(ordenId>0)void cargar();},[ordenId]);
