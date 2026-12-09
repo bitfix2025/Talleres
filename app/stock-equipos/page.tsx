@@ -20,7 +20,8 @@ export default function StockEquiposPage(){
  const [saving,setSaving]=useState(false);
  const [show,setShow]=useState(false);
  const [q,setQ]=useState("");
- const [form,setForm]=useState(empty);\n const [fotos,setFotos]=useState<File[]>([]);
+ const [form,setForm]=useState(empty);
+ const [fotos,setFotos]=useState<File[]>([]);
  const [error,setError]=useState("");
  const [ok,setOk]=useState("");
  const cargar=async()=>{
@@ -47,9 +48,22 @@ export default function StockEquiposPage(){
    estado_fisico:form.estado,garantia_dias:Math.max(0,Number(form.garantia)||0)
   }).select("id").single();
   if(error){setError(error.message);setSaving(false);return}
-  let urls:string[]=[];let fotoAviso="";\n  if(fotos.length){\n   for(let i=0;i<fotos.length;i++){\n    const file=fotos[i];const ext=file.name.split(".").pop()?.toLowerCase()||"jpg";\n    const path=`${TALLER_ID}/${data.id}/${Date.now()}-${i}.${ext}`;\n    const {error:uploadError}=await supabase.storage.from("fotos-equipos").upload(path,file,{upsert:false,contentType:file.type||"image/jpeg"});\n    if(uploadError){fotoAviso="El equipo se guardó, pero una o más fotos no pudieron subirse: "+uploadError.message;continue}\n    const {data:publicData}=supabase.storage.from("fotos-equipos").getPublicUrl(path);urls.push(publicData.publicUrl);\n   }\n   const {error:fotoError}=await supabase.from("productos").update({fotos:urls}).eq("id",data.id).eq("taller_id",TALLER_ID);\n   if(fotoError){fotoAviso="El equipo se guardó, pero no se pudieron asociar las fotos: "+fotoError.message}\n  }\n  const {error:stockError}=await supabase.from("movimientos_stock").insert({taller_id:TALLER_ID,producto_id:data.id,tipo:"ENTRADA",cantidad,motivo:"Ingreso de equipo",referencia_tipo:"PRODUCTO",referencia_id:data.id,costo_unitario:costo});
+  let urls:string[]=[];let fotoAviso="";
+  if(fotos.length){
+   for(let i=0;i<fotos.length;i++){
+    const file=fotos[i];const ext=file.name.split(".").pop()?.toLowerCase()||"jpg";
+    const path=`${TALLER_ID}/${data.id}/${Date.now()}-${i}.${ext}`;
+    const {error:uploadError}=await supabase.storage.from("fotos-equipos").upload(path,file,{upsert:false,contentType:file.type||"image/jpeg"});
+    if(uploadError){fotoAviso="El equipo se guardó, pero una o más fotos no pudieron subirse: "+uploadError.message;continue}
+    const {data:publicData}=supabase.storage.from("fotos-equipos").getPublicUrl(path);urls.push(publicData.publicUrl);
+   }
+   const {error:fotoError}=await supabase.from("productos").update({fotos:urls}).eq("id",data.id).eq("taller_id",TALLER_ID);
+   if(fotoError){fotoAviso="El equipo se guardó, pero no se pudieron asociar las fotos: "+fotoError.message}
+  }
+  const {error:stockError}=await supabase.from("movimientos_stock").insert({taller_id:TALLER_ID,producto_id:data.id,tipo:"ENTRADA",cantidad,motivo:"Ingreso de equipo",referencia_tipo:"PRODUCTO",referencia_id:data.id,costo_unitario:costo});
   if(stockError){setError("Equipo creado, pero falló el movimiento de stock: "+stockError.message)}
-  else if(fotoAviso)setError(fotoAviso);\n  else setOk("Equipo agregado correctamente.");
+  else if(fotoAviso)setError(fotoAviso);
+  else setOk("Equipo agregado correctamente.");
   setForm(empty);setFotos([]);setShow(false);await cargar();setSaving(false);
  };
  return <main className="min-h-screen bg-[#f4f7f5] p-4 md:p-8"><div className="mx-auto max-w-6xl">
@@ -71,7 +85,8 @@ export default function StockEquiposPage(){
     <Field label="Número de serie" value={form.serie} onChange={v=>setForm({...form,serie:v})}/><Field label="Salud de batería (%)" type="number" min="0" max="100" value={form.bateria} onChange={v=>setForm({...form,bateria:v})}/>
     <Select label="Condición" value={form.condicion} onChange={v=>setForm({...form,condicion:v})} options={["USADO","NUEVO"]}/><Select label="Estado físico" value={form.estado} onChange={v=>setForm({...form,estado:v})} options={["A","B","OUTLET"]}/>
     <Field label="Costo (USD)" type="number" min="0" step="0.01" value={form.costo} onChange={v=>setForm({...form,costo:v})}/><Field label="Precio de venta (USD)" type="number" min="0" step="0.01" value={form.precio} onChange={v=>setForm({...form,precio:v})}/>
-    <Field label="Garantía (días)" type="number" min="0" value={form.garantia} onChange={v=>setForm({...form,garantia:v})}/><Field label="Cantidad" type="number" min="1" value={form.cantidad} onChange={v=>setForm({...form,cantidad:v})}/>\n    <div className="sm:col-span-2"><label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-[#f8fcfa] p-5 text-center hover:border-[#18a66b]"><ImagePlus size={25} className="text-[#18a66b]"/><span className="mt-2 text-sm font-black text-gray-700">Agregar fotos del estado del equipo</span><span className="mt-1 text-xs text-gray-400">Podés seleccionar varias imágenes</span><input type="file" accept="image/*" multiple className="hidden" onChange={e=>setFotos(Array.from(e.target.files||[]).slice(0,8))}/></label>{fotos.length>0&&<div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{fotos.map((f,i)=><div key={i} className="relative"><img src={URL.createObjectURL(f)} alt={`Foto ${i+1}`} className="h-24 w-full rounded-xl object-cover"/><button type="button" onClick={()=>setFotos(xs=>xs.filter((_,j)=>j!==i))} className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white"><X size={13}/></button></div>)}</div>}</div>
+    <Field label="Garantía (días)" type="number" min="0" value={form.garantia} onChange={v=>setForm({...form,garantia:v})}/><Field label="Cantidad" type="number" min="1" value={form.cantidad} onChange={v=>setForm({...form,cantidad:v})}/>
+    <div className="sm:col-span-2"><label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-[#f8fcfa] p-5 text-center hover:border-[#18a66b]"><ImagePlus size={25} className="text-[#18a66b]"/><span className="mt-2 text-sm font-black text-gray-700">Agregar fotos del estado del equipo</span><span className="mt-1 text-xs text-gray-400">Podés seleccionar varias imágenes</span><input type="file" accept="image/*" multiple className="hidden" onChange={e=>setFotos(Array.from(e.target.files||[]).slice(0,8))}/></label>{fotos.length>0&&<div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{fotos.map((f,i)=><div key={i} className="relative"><img src={URL.createObjectURL(f)} alt={`Foto ${i+1}`} className="h-24 w-full rounded-xl object-cover"/><button type="button" onClick={()=>setFotos(xs=>xs.filter((_,j)=>j!==i))} className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white"><X size={13}/></button></div>)}</div>}</div>
    </div><div className="mt-6 flex justify-end gap-2 border-t pt-4"><button type="button" onClick={()=>setShow(false)} className="rounded-xl px-4 py-2 text-sm font-bold text-gray-500">Cancelar</button><button disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-[#18a66b] px-5 py-3 text-sm font-black text-white disabled:opacity-60">{saving&&<Loader2 size={16} className="animate-spin"/>}Guardar equipo</button></div>
   </form></div>}
  </div></main>
