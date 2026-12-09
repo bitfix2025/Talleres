@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {supabase} from "../../../lib/supabase";
-import {RolUsuario} from "../../../lib/roles";
+import {RolUsuario, normalizarRol, rolParaBaseDeDatos} from "../../../lib/roles";
 import {ShieldCheck,UserCog,Save,Loader2,ArrowLeft,Plus,Eye,EyeOff} from "lucide-react";
 import {useRouter} from "next/navigation";
 
@@ -9,10 +9,10 @@ type Perfil={id:string;nombre:string|null;email?:string|null;rol:RolUsuario;acti
 
 export default function UsuariosPage(){
  const router=useRouter(); const [nombre,setNombre]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [rolNuevo,setRolNuevo]=useState<RolUsuario>("TECNICO"); const [mostrar,setMostrar]=useState(false); const [items,setItems]=useState<Perfil[]>([]); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [ok,setOk]=useState("");
- async function cargar(){const {data,error}=await supabase.from("perfiles").select("id,nombre,rol,activo").order("nombre");if(error)setError(error.message);else setItems((data||[]) as Perfil[])}
+ async function cargar(){const {data,error}=await supabase.from("perfiles").select("id,nombre,email,rol,activo").order("nombre");if(error)setError(error.message);else setItems((data||[]).map((p:any)=>({...p,rol:normalizarRol(p.rol)||"TECNICO"})) as Perfil[])}
  useEffect(()=>{cargar()},[]);
  async function crearUsuario(){setBusy(true);setError("");setOk("");try{const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error("Sesión no válida.");const r=await fetch("/api/admin/usuarios",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({nombre,email,password,rol:rolNuevo})});const d=await r.json();if(!r.ok)throw new Error(d.error||"No se pudo crear el usuario.");setOk("Usuario creado correctamente.");setNombre("");setEmail("");setPassword("");setRolNuevo("TECNICO");await cargar()}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
- async function guardar(p:Perfil){setBusy(true);setError("");setOk("");const {error}=await supabase.from("perfiles").update({nombre:p.nombre,rol:p.rol,activo:p.activo,updated_at:new Date().toISOString()}).eq("id",p.id);if(error)setError(error.message);else setOk("Cambios guardados.");setBusy(false)}
+ async function guardar(p:Perfil){setBusy(true);setError("");setOk("");const {error}=await supabase.from("perfiles").update({nombre:p.nombre,rol:rolParaBaseDeDatos(p.rol),activo:p.activo,updated_at:new Date().toISOString()}).eq("id",p.id);if(error)setError(error.message);else setOk("Cambios guardados.");setBusy(false)}
  return <main className="min-h-screen bg-[#f4f7f5] p-5 md:p-8"><div className="mx-auto max-w-5xl">
   <button onClick={()=>router.back()} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-[#18a66b]"><ArrowLeft size={17}/> Volver</button>
   <div className="mb-7"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#18a66b]">Sistema</p><h1 className="mt-2 text-3xl font-black">Usuarios y permisos</h1><p className="mt-1 text-sm text-gray-500">Define qué puede hacer cada persona dentro del taller.</p></div>
