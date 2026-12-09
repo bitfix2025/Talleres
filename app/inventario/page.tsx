@@ -172,6 +172,7 @@ export default function InventarioPage() {
         .select(selectProducto)
         .eq("taller_id", TALLER_ID)
         .eq("activo", true)
+        .or("categoria.is.null,categoria.neq.Equipos")
         .order("nombre", { ascending: true });
 
     if (errorProductos) {
