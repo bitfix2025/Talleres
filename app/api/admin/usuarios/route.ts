@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: created, error: createError } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { nombre, rol: rolBaseDatos } });
     if (createError || !created.user) return NextResponse.json({ error: createError?.message || "No se pudo crear el usuario." }, { status: 400 });
-    const { error: insertError } = await admin.from("perfiles").insert({ id: created.user.id, nombre, email, rol: rolBaseDatos, activo: true });
+    const { error: insertError } = await admin.from("perfiles").upsert({ id: created.user.id, nombre, email, rol: rolBaseDatos, activo: true }, { onConflict: "id" });
     if (insertError) { await admin.auth.admin.deleteUser(created.user.id); return NextResponse.json({ error: "No se pudo crear el perfil: " + insertError.message }, { status: 400 }); }
     return NextResponse.json({ ok: true, message: "Usuario creado correctamente." });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Error inesperado." }, { status: 500 }); }
