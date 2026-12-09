@@ -17,3 +17,5 @@ FOR INSERT TO anon WITH CHECK (bucket_id = 'fotos-equipos');
 DROP POLICY IF EXISTS "fotos_equipos_anon_delete" ON storage.objects;
 CREATE POLICY "fotos_equipos_anon_delete" ON storage.objects
 FOR DELETE TO anon USING (bucket_id = 'fotos-equipos');
+
+ALTER TABLE public.ventas_equipos ADD COLUMN IF NOT EXISTS fotos text[] NOT NULL DEFAULT '{}';
