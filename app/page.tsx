@@ -259,7 +259,7 @@ export default function Home() {
             <div className="border-t border-white/10 p-4">
               <button
                 type="button"
-                onClick={() => irA("/configuracion")}
+                onClick={() => irA("/configuracion/usuarios")}
                 className="flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/5 p-3 text-left transition hover:bg-white/10"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#18a66b] text-xs font-bold text-white">
@@ -388,7 +388,7 @@ export default function Home() {
               {/* USUARIO */}
               <button
                 type="button"
-                onClick={() => irA("/configuracion")}
+                onClick={() => irA("/configuracion/usuarios")}
                 className="ml-2 flex items-center gap-3 border-l border-gray-200 pl-5 text-left"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#101815] text-xs font-bold text-white">
