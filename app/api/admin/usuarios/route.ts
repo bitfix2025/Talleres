@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 export async function POST(request: NextRequest) {
   try {
     const authHeader = request.headers.get("authorization");
-    const token = authHeader?.replace(/^Bearer\\s+/i, "").trim();
+    const token = authHeader?.replace(/^Bearer\s+/i, "").trim();
     if (!token) return NextResponse.json({ error: "Sesión no válida." }, { status: 401 });
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
