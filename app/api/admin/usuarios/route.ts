@@ -34,8 +34,8 @@ export async function POST(request: NextRequest) {
     }
     if (password.length < 8) return NextResponse.json({ error: "La contraseña debe tener al menos 8 caracteres." }, { status: 400 });
 
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!serviceKey) return NextResponse.json({ error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY en Vercel." }, { status: 500 });
+    const serviceKey = process.env.supabase_service_role_key;
+    if (!serviceKey) return NextResponse.json({ error: "Falta configurar supabase_service_role_key en Vercel." }, { status: 500 });
 
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: created, error: createError } = await admin.auth.admin.createUser({
