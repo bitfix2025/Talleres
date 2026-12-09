@@ -78,7 +78,7 @@ export default function Home() {
       if (!activo || !user) return;
       const actualizar = async () => {
         const [{ count: asignacionesCount, data: asignaciones }, { count: chatCount, data: avisos }] = await Promise.all([
-          supabase.from("notificaciones_tecnico").select("id", { count: "exact" }).eq("tecnico_id", user.id).eq("leida", false).order("created_at", { ascending: false }).limit(8),
+          supabase.from("notificaciones_tecnico").select("id,orden_id,mensaje,titulo,created_at", { count: "exact" }).eq("tecnico_id", user.id).eq("leida", false).order("created_at", { ascending: false }).limit(8),
           supabase.from("notificaciones_orden").select("id,orden_id,texto,created_at,leida", { count: "exact" }).eq("usuario_id", user.id).eq("leida", false).order("created_at", { ascending: false }).limit(8)
         ]);
         if (activo) {
