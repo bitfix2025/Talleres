@@ -346,11 +346,7 @@ export default function Home() {
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() =>
-                    setNotificacionesAbiertas(
-                      !notificacionesAbiertas
-                    )
-                  }
+                  onClick={() => { setNotificacionesAbiertas(false); irA(rol === "TECNICO" ? "/mis-reparaciones" : "/reparaciones"); }}
                   className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white transition hover:border-gray-300 hover:bg-gray-50 active:scale-95"
                 >
                   <Bell size={18} />
