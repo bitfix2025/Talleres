@@ -77,13 +77,15 @@ export default function Home() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!activo || !user) return;
       const actualizar = async () => {
-        const [{ count }, { data: avisos }] = await Promise.all([
-          supabase.from("notificaciones_tecnico").select("id", { count: "exact", head: true }).eq("tecnico_id", user.id).eq("leida", false),
-          supabase.from("notificaciones_orden").select("id,orden_id,texto,created_at,leida").eq("usuario_id", user.id).eq("leida", false).order("created_at", { ascending: false }).limit(8)
+        const [{ count: asignacionesCount, data: asignaciones }, { count: chatCount, data: avisos }] = await Promise.all([
+          supabase.from("notificaciones_tecnico").select("id", { count: "exact" }).eq("tecnico_id", user.id).eq("leida", false).order("created_at", { ascending: false }).limit(8),
+          supabase.from("notificaciones_orden").select("id,orden_id,texto,created_at,leida", { count: "exact" }).eq("usuario_id", user.id).eq("leida", false).order("created_at", { ascending: false }).limit(8)
         ]);
         if (activo) {
-          setNotificacionesPendientes(count || 0);
-          setNotificacionesChat(avisos || []);
+          setNotificacionesPendientes((asignacionesCount || 0) + (chatCount || 0));
+          const listaAsignaciones = (asignaciones || []).map(a => ({ id:a.id, orden_id:a.orden_id, texto:a.mensaje, titulo:a.titulo, created_at:a.created_at, origen:"tecnico" }));
+          const listaChat = (avisos || []).map(a => ({ ...a, origen:"orden" }));
+          setNotificacionesChat([...listaAsignaciones, ...listaChat].sort((a,b) => b.created_at.localeCompare(a.created_at)).slice(0,8));
         }
       };
       await actualizar();
@@ -403,11 +405,16 @@ export default function Home() {
                     <div className="max-h-80 overflow-y-auto">
                       {notificacionesChat.length ? notificacionesChat.map((aviso) => (
                         <button key={aviso.id} type="button" onClick={async () => {
-                          await supabase.from("notificaciones_orden").update({ leida: true }).eq("id", aviso.id).eq("usuario_id", (await supabase.auth.getUser()).data.user?.id || "");
+                          const uid = (await supabase.auth.getUser()).data.user?.id || "";
+                          if (aviso.origen === "tecnico") {
+                            await supabase.from("notificaciones_tecnico").update({ leida: true }).eq("id", aviso.id).eq("tecnico_id", uid);
+                          } else {
+                            await supabase.from("notificaciones_orden").update({ leida: true }).eq("id", aviso.id).eq("usuario_id", uid);
+                          }
                           setNotificacionesAbiertas(false);
                           router.push("/reparaciones/" + aviso.orden_id);
                         }} className="block w-full border-b border-gray-100 px-4 py-3 text-left transition hover:bg-green-50">
-                          <span className="block text-xs font-bold text-gray-800">Orden #{aviso.orden_id}</span>
+                          <span className="block text-xs font-bold text-gray-800">{aviso.titulo || ("Orden #" + aviso.orden_id)}</span>
                           <span className="mt-1 block text-xs leading-5 text-gray-600">{aviso.texto}</span>
                           <span className="mt-1 block text-[10px] text-gray-400">{new Date(aviso.created_at).toLocaleString("es-AR")}</span>
                         </button>

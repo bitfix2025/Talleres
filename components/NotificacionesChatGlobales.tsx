@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BellRing, MessageCircle, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
-type AvisoChat = { id:number; usuario_id:string; orden_id:number; texto:string; created_at:string };
+type AvisoChat = { id:number; usuario_id:string; orden_id:number; texto:string; created_at:string; origen?:"orden"|"tecnico"; titulo?:string };
 
 export default function NotificacionesChatGlobales() {
   const router = useRouter();
@@ -53,9 +53,10 @@ export default function NotificacionesChatGlobales() {
     avisar();
     const ordenAbierta = pathname === "/reparaciones/" + nuevo.orden_id;
     if (!ordenAbierta) {
-      setAviso(nuevo);
+      const avisoPreparado = { ...nuevo, origen: origen as "orden"|"tecnico", titulo: nuevo.titulo || (origen === "tecnico" ? "Nueva reparación asignada" : "Nuevo mensaje") };
+      setAviso(avisoPreparado);
       if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Talleres · Orden #" + nuevo.orden_id, { body: nuevo.texto });
+        new Notification(avisoPreparado.titulo + " · Orden #" + nuevo.orden_id, { body: nuevo.texto });
       }
     }
   }, [avisar, pathname]);
@@ -67,19 +68,19 @@ export default function NotificacionesChatGlobales() {
     let ultimoChequeo = new Date().toISOString();
 
     const consultarNuevas = async (userId: string) => {
-      const { data, error } = await supabase
-        .from("notificaciones_orden")
-        .select("id, usuario_id, orden_id, texto, created_at")
-        .eq("usuario_id", userId)
-        .gt("created_at", ultimoChequeo)
-        .order("created_at", { ascending: true })
-        .limit(50);
-      if (!activo || error) {
-        if (error) console.warn("No se pudieron consultar notificaciones", error.message);
-        return;
-      }
-      for (const fila of data ?? []) {
-        procesarAviso(fila as AvisoChat, "orden");
+      const [ordenes, tecnicos] = await Promise.all([
+        supabase.from("notificaciones_orden").select("id,usuario_id,orden_id,texto,created_at").eq("usuario_id", userId).gt("created_at", ultimoChequeo).order("created_at", { ascending: true }).limit(50),
+        supabase.from("notificaciones_tecnico").select("id,tecnico_id,orden_id,titulo,mensaje,created_at").eq("tecnico_id", userId).gt("created_at", ultimoChequeo).order("created_at", { ascending: true }).limit(50)
+      ]);
+      if (!activo) return;
+      if (ordenes.error) console.warn("No se pudieron consultar avisos de chat", ordenes.error.message);
+      if (tecnicos.error) console.warn("No se pudieron consultar asignaciones", tecnicos.error.message);
+      const filas = [
+        ...(ordenes.data || []).map(f => ({ ...f, texto:f.texto, origen:"orden" as const })),
+        ...(tecnicos.data || []).map(f => ({ id:f.id, usuario_id:userId, orden_id:f.orden_id, texto:f.mensaje, titulo:f.titulo, created_at:f.created_at, origen:"tecnico" as const }))
+      ].sort((a,b) => a.created_at.localeCompare(b.created_at));
+      for (const fila of filas) {
+        procesarAviso(fila as AvisoChat, fila.origen);
         if (fila.created_at > ultimoChequeo) ultimoChequeo = new Date(new Date(fila.created_at).getTime() - 1000).toISOString();
       }
     };
@@ -111,8 +112,10 @@ export default function NotificacionesChatGlobales() {
               id: fila.id,
               usuario_id: user.id,
               orden_id: fila.orden_id,
-              texto: fila.texto || fila.mensaje || "Hay una novedad en una reparación.",
-              created_at: new Date().toISOString()
+              texto: fila.mensaje || "Tenés una nueva reparación asignada.",
+              titulo: (fila as any).titulo || "Nueva reparación asignada",
+              created_at: new Date().toISOString(),
+              origen: "tecnico"
             }, "tecnico");
           }
         })
@@ -149,7 +152,11 @@ export default function NotificacionesChatGlobales() {
 
   const abrir = async () => {
     if (!aviso) return;
-    await supabase.from("notificaciones_orden").update({ leida: true }).eq("id", aviso.id).eq("usuario_id", aviso.usuario_id);
+    if (aviso.origen === "tecnico") {
+      await supabase.from("notificaciones_tecnico").update({ leida: true }).eq("id", aviso.id).eq("tecnico_id", aviso.usuario_id);
+    } else {
+      await supabase.from("notificaciones_orden").update({ leida: true }).eq("id", aviso.id).eq("usuario_id", aviso.usuario_id);
+    }
     const id = aviso.orden_id;
     setAviso(null);
     router.push("/reparaciones/" + id);
@@ -170,9 +177,9 @@ export default function NotificacionesChatGlobales() {
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-700"><MessageCircle size={20}/></span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-black text-gray-900">Nuevo mensaje · Orden #{aviso.orden_id}</p>
+          <p className="text-sm font-black text-gray-900">{aviso.origen === "tecnico" ? (aviso.titulo || "Nueva reparación asignada") : "Nuevo mensaje"} · Orden #{aviso.orden_id}</p>
           <p className="mt-1 text-xs leading-5 text-gray-600">{aviso.texto}</p>
-          <button type="button" onClick={()=>void abrir()} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#16a34a] px-3 py-2 text-xs font-bold text-white hover:bg-[#15803d]"><BellRing size={14}/> Abrir conversación</button>
+          <button type="button" onClick={()=>void abrir()} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#16a34a] px-3 py-2 text-xs font-bold text-white hover:bg-[#15803d]"><BellRing size={14}/> {aviso.origen === "tecnico" ? "Abrir reparación" : "Abrir conversación"}</button>
         </div>
         <button type="button" onClick={()=>setAviso(null)} aria-label="Cerrar aviso" className="rounded-lg p-1 text-gray-400 hover:bg-gray-100"><X size={16}/></button>
       </div>
