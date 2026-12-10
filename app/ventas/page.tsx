@@ -2069,25 +2069,15 @@ export default function VentasPage() {
                       </p>
 
                       <p className="mt-1 text-xs text-gray-500">
-                        {
-                          detalle.cantidad
-                        }{" "}
-                        ×{" "}
-                        {moneda(
-                          numero(
-                            detalle.precio_unitario
-                          )
-                        )}
+                        {detalle.cantidad} × {monedaUSD(numero(detalle.precio_unitario) / (numero(ventaSeleccionada.cotizacion_dolar_blue) || dolarVenta || 1))}
+                        {" · "}{moneda(numero(detalle.precio_unitario))}
                       </p>
                     </div>
 
-                    <p className="text-sm font-bold text-gray-900">
-                      {moneda(
-                        numero(
-                          detalle.subtotal
-                        )
-                      )}
-                    </p>
+                    <div className="text-right">
+                      <p className="text-sm font-bold text-gray-900">{moneda(numero(detalle.subtotal))}</p>
+                      <p className="text-[11px] font-semibold text-gray-500">{monedaUSD(numero(detalle.subtotal) / (numero(ventaSeleccionada.cotizacion_dolar_blue) || dolarVenta || 1))}</p>
+                    </div>
                   </div>
                 )
               )}
