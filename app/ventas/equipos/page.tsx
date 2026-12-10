@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Search, Smartphone, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useDolarBlue } from "@/lib/useDolarBlue";
 
 const TALLER_ID = 1;
-const money = (n:number) => new Intl.NumberFormat("es-AR",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(Number(n)||0);
+const money = (n:number) => new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(Number(n)||0);
 
 type Producto = {
  id:number; nombre:string; categoria:string|null; marca:string|null; modelo:string|null;
@@ -18,6 +19,7 @@ type Cliente={id:number;nombre:string;telefono:string|null};
 
 export default function VentasEquiposPage(){
  const router=useRouter();
+ const dolarVenta=useDolarBlue();
  const [productos,setProductos]=useState<Producto[]>([]);
  const [clientes,setClientes]=useState<Cliente[]>([]);
  const [q,setQ]=useState("");
@@ -41,8 +43,8 @@ export default function VentasEquiposPage(){
 
  const filtrados=useMemo(()=>{const x=q.trim().toLowerCase();return productos.filter(p=>!x||(p.nombre+" "+(p.marca||"")+" "+(p.modelo||"")+" "+(p.imei||"")+" "+(p.numero_serie||"")).toLowerCase().includes(x))},[productos,q]);
  const carrito=productos.filter(p=>seleccionados.includes(p.id));
- const total=carrito.reduce((s,p)=>s+Number(p.precio||0),0);
- const costoTotal=carrito.reduce((s,p)=>s+Number(p.costo||0),0);
+ const total=carrito.reduce((s,p)=>s+Math.round(Number(p.precio||0)*dolarVenta),0);
+ const costoTotal=carrito.reduce((s,p)=>s+Math.round(Number(p.costo||0)*dolarVenta),0);
  const ganancia=total-costoTotal;
 
  const toggle=(id:number)=>setSeleccionados(xs=>xs.includes(id)?xs.filter(x=>x!==id):[...xs,id]);
@@ -55,7 +57,7 @@ export default function VentasEquiposPage(){
   try{
    const {data:venta,error:ve}=await supabase.from("ventas").insert({
     taller_id:TALLER_ID,cliente_id:clienteId?Number(clienteId):null,subtotal:total,descuento:0,total,
-    ganancia,metodo_pago:metodoPago,estado:"COMPLETADA",observaciones:observaciones.trim()||null
+    ganancia,metodo_pago:metodoPago,estado:"COMPLETADA",observaciones:observaciones.trim()||null,cotizacion_dolar_blue:dolarVenta
    }).select("id").single();
    if(ve)throw new Error(ve.message);
    const detalles=carrito.map(p=>({venta_id:venta.id,producto_id:p.id,producto_nombre:p.nombre,cantidad:1,costo_unitario:p.costo,precio_unitario:p.precio,subtotal:p.precio,ganancia:Number(p.precio)-Number(p.costo)}));
@@ -89,7 +91,7 @@ export default function VentasEquiposPage(){
    <section className="rounded-2xl border bg-white p-4 shadow-sm md:p-5">
     <div className="flex items-center justify-between"><h2 className="text-lg font-black">1. Seleccionar equipos</h2><span className="rounded-full bg-green-50 px-3 py-1 text-xs font-black text-green-700">{carrito.length} seleccionados</span></div>
     <div className="relative mt-4"><Search className="absolute left-3 top-3 text-gray-400" size={18}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Modelo, IMEI o número de serie..." className="h-11 w-full rounded-xl border pl-10 pr-3"/></div>
-    <div className="mt-3 grid gap-2">{filtrados.map(p=><button type="button" key={p.id} onClick={()=>toggle(p.id)} className={"rounded-xl border p-3 text-left transition "+(seleccionados.includes(p.id)?"border-[#18a66b] bg-[#e9f8f1]":"border-gray-200 bg-white hover:border-green-200")}><div className="flex items-center gap-3"><span className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-xs font-black "+(seleccionados.includes(p.id)?"border-[#18a66b] bg-[#18a66b] text-white":"border-gray-300")}>{seleccionados.includes(p.id)?"✓":""}</span><div className="min-w-0 flex-1"><p className="font-black">{p.marca||"Apple"} {p.modelo||p.nombre}</p><p className="mt-1 text-xs text-gray-500">{p.nombre} · IMEI {p.imei||"—"} · Stock {p.stock_actual}</p></div><p className="font-black text-[#148f5c]">{money(p.precio)}</p></div></button>)}</div>
+    <div className="mt-3 grid gap-2">{filtrados.map(p=><button type="button" key={p.id} onClick={()=>toggle(p.id)} className={"rounded-xl border p-3 text-left transition "+(seleccionados.includes(p.id)?"border-[#18a66b] bg-[#e9f8f1]":"border-gray-200 bg-white hover:border-green-200")}><div className="flex items-center gap-3"><span className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-xs font-black "+(seleccionados.includes(p.id)?"border-[#18a66b] bg-[#18a66b] text-white":"border-gray-300")}>{seleccionados.includes(p.id)?"✓":""}</span><div className="min-w-0 flex-1"><p className="font-black">{p.marca||"Apple"} {p.modelo||p.nombre}</p><p className="mt-1 text-xs text-gray-500">{p.nombre} · IMEI {p.imei||"—"} · Stock {p.stock_actual}</p></div><p className="font-black text-[#148f5c]">{money(Math.round(Number(p.precio||0)*dolarVenta))}</p></div></button>)}</div>
     {carrito.length>0&&<div className="mt-5 rounded-2xl border border-green-200 bg-[#f8fcfa] p-4"><p className="text-xs font-black uppercase tracking-wider text-gray-400">Equipos seleccionados</p>{carrito.map(p=><div key={p.id} className="mt-3 flex items-center justify-between gap-3 border-b border-green-100 pb-3 last:border-0 last:pb-0"><div><p className="font-bold">{p.marca||"Apple"} {p.modelo||p.nombre}</p><p className="text-xs text-gray-500">IMEI: {p.imei||"—"} · {p.descripcion||"Sin capacidad"}</p></div><button type="button" onClick={()=>quitar(p.id)} className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16}/></button></div>)}</div>}
    </section>
    <aside className="h-fit rounded-3xl border bg-white p-5 shadow-sm md:p-7"><h2 className="text-lg font-black">2. Confirmar venta</h2>
