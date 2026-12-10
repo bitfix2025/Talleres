@@ -13,7 +13,6 @@ const formato = (valor: number) =>
 
 export default function DolarHoy() {
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
-  const [actualizando, setActualizando] = useState(true);
 
   useEffect(() => {
     let activo = true;
@@ -31,7 +30,6 @@ export default function DolarHoy() {
       } catch {
         // Conservamos la última cotización válida si el servicio falla.
       } finally {
-        if (activo) setActualizando(false);
       }
     };
     void consultar();
@@ -43,13 +41,12 @@ export default function DolarHoy() {
   }, []);
 
   return (
-    <div className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 shadow-sm">
-      <span className="h-1.5 w-1.5 rounded-full bg-[#18a66b]" />
-      <span className="text-[10px] font-medium text-gray-500">Dólar blue</span>
-      <span className="text-xs font-bold tabular-nums text-gray-900">
+    <div className="flex items-center gap-2 whitespace-nowrap text-sm">
+      <span className="text-xs font-medium text-gray-400">Dólar blue</span>
+      <span className="text-sm font-semibold tabular-nums text-gray-800">
         {cotizacion ? formato(cotizacion.venta) : "Cargando..."}
       </span>
-      <span className="text-[9px] text-gray-400">venta</span>
+      <span className="text-[10px] text-gray-400">venta</span>
     </div>
   );
 }
