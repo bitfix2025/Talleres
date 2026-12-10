@@ -28,7 +28,7 @@ export default function FacturacionPage(){
    supabase.from("movimientos_caja").select("*").eq("taller_id",TALLER_ID).order("created_at",{ascending:false}),
    supabase.from("cuentas_corrientes").select("id,cliente_id,tipo,monto,concepto,medio,created_at,cliente:clientes(nombre)").eq("taller_id",TALLER_ID).order("created_at",{ascending:false}),
    supabase.from("clientes").select("id,nombre,telefono").eq("taller_id",TALLER_ID).order("nombre"),
-   supabase.from("ventas").select("id,cliente_id,total,ganancia,created_at,estado,metodo_pago").eq("taller_id",TALLER_ID).order("created_at",{ascending:false}),
+   supabase.from("ventas").select("id,cliente_id,total,ganancia,created_at,estado,metodo_pago,cotizacion_dolar_blue").eq("taller_id",TALLER_ID).order("created_at",{ascending:false}),
    supabase.from("ventas_equipos").select("id,venta_id,cliente_id,marca,modelo,capacidad,color,imei,salud_bateria,condicion,garantia_dias,costo_usd,precio_usd,ganancia_usd,observaciones,fotos").eq("taller_id",TALLER_ID).order("created_at",{ascending:false}),
    supabase.from("ordenes_reparacion").select("id,estado,created_at,presupuesto_mano_obra").eq("taller_id",TALLER_ID)
   ]);
