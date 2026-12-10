@@ -2115,6 +2115,23 @@ export default function InventarioPage() {
                 <Field label="Descripción" value={editado.descripcion} onChange={(v) => setEditado({ ...editado, descripcion: v })} placeholder="Información adicional" />
               </div>
             </div>
+            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+              <label className="mb-2 block text-xs font-bold text-gray-600">Foto del producto</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={seleccionarFotoEdicion}
+                className="block w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm"
+              />
+              {vistaPreviaEdicion ? (
+                <div className="mt-3 flex items-center gap-3">
+                  <img src={vistaPreviaEdicion} alt="Foto actual del producto" className="h-28 w-28 rounded-xl border border-gray-200 object-cover" />
+                  <p className="text-xs text-gray-500">Esta es la foto actual o la nueva seleccionada. Elegí otra imagen para reemplazarla.</p>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-gray-400">Este producto todavía no tiene foto. Seleccioná una para agregarla.</p>
+              )}
+            </div>
             <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
               <button type="button" onClick={cerrarEditar} className="rounded-xl px-4 py-2.5 text-sm font-bold text-gray-500 hover:bg-gray-100">Cancelar</button>
               <button type="submit" disabled={guardandoProducto} className="rounded-xl bg-[#18a66b] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">Guardar cambios</button>
