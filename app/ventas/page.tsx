@@ -101,10 +101,10 @@ const numero = (valor: unknown): number => {
 };
 
 const moneda = (valor: number) =>
-  new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(numero(valor));
+  "ARS " + new Intl.NumberFormat("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(numero(valor));
 
 const monedaUSD = (valor: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(numero(valor));
+  "US$ " + new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(numero(valor));
 
 export default function VentasPage() {
   const router = useRouter();
