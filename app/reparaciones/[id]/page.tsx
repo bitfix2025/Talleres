@@ -9,6 +9,7 @@ import {
   ChevronUp, ChevronDown, MessageCircle, Send, BellRing
 } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import { useDolarBlue } from "../../../lib/useDolarBlue";
 
 type Cliente = { nombre: string | null; dni: string | null; telefono: string | null };
 type Equipo = { marca:string|null; modelo:string|null; imei:string|null; numero_serie:string|null; color:string|null; capacidad:string|null; bateria_porcentaje:number|null };
@@ -33,12 +34,12 @@ const FLUJO:Paso[] = [
 ];
 
 const normalizar=(v:string|null|undefined)=>(v||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
-const dinero=(n:number)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(Number(n)||0);
+const dinero=(n:number)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(Number(n)||0);
 const estadoClase=(v:string|null|undefined)=>{switch(normalizar(v)){case"RECIBIDO":return"border-blue-200 bg-blue-50 text-blue-700";case"DIAGNOSTICO":return"border-purple-200 bg-purple-50 text-purple-700";case"PRESUPUESTADO":return"border-yellow-200 bg-yellow-50 text-yellow-700";case"ESPERANDO APROBACION":return"border-orange-200 bg-orange-50 text-orange-700";case"APROBADO":return"border-green-200 bg-green-50 text-green-700";case"EN REPARACION":return"border-indigo-200 bg-indigo-50 text-indigo-700";case"LISTO PARA ENTREGAR":return"border-emerald-200 bg-emerald-50 text-emerald-700";default:return"border-gray-200 bg-gray-100 text-gray-600";}};
 const fecha=(v:string|null)=>v?new Date(v).toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"}):"-";
 
 export default function ReparacionDetallePage(){
-  const params=useParams(); const router=useRouter(); const ordenId=Number(params.id);
+  const params=useParams(); const router=useRouter(); const ordenId=Number(params.id); const dolarVenta=useDolarBlue();
   const [orden,setOrden]=useState<Orden|null>(null),[fotos,setFotos]=useState<Foto[]>([]);
   const [diagnostico,setDiagnostico]=useState(""),[notas,setNotas]=useState("");
   const [tecnicos,setTecnicos]=useState<Tecnico[]>([]),[tecnicoId,setTecnicoId]=useState("");
@@ -228,8 +229,9 @@ export default function ReparacionDetallePage(){
    };
 
   const agregarRepuesto=async()=>{if(!orden||guardando)return;setError("");setMensaje("");
-    const p=productos.find(x=>x.id===Number(productoId)); const q=Number(cantidad); const precio=Number(precioVenta);
+    const p=productos.find(x=>x.id===Number(productoId)); const q=Number(cantidad); const precio=Number(precioVenta)>0?Number(precioVenta):Math.round(Number(p?.precio||0)*dolarVenta);
     if(!p)return setError("Seleccioná un repuesto del inventario.");
+    if(dolarVenta<=0)return setError("Todavía no está disponible la cotización del dólar. Esperá unos segundos y volvé a intentar.");
     if(!Number.isInteger(q)||q<=0)return setError("La cantidad debe ser un número entero mayor a 0.");
     if(!Number.isFinite(precio)||precio<0)return setError("Ingresá un precio de venta válido.");
     const existente=items.find(x=>x.producto_id===p.id); const nueva=(existente?.cantidad||0)+q;
@@ -240,11 +242,11 @@ export default function ReparacionDetallePage(){
       if(productoBD.error)throw new Error(productoBD.error.message);
       if(!productoBD.data)throw new Error("No se encontró el repuesto seleccionado.");
       const nombreProducto=String(productoBD.data.nombre||p.nombre||"").trim();
-      const costoProducto=Number(productoBD.data.costo??p.costo??0);
+      const costoProducto=Math.round(Number(productoBD.data.costo??p.costo??0)*dolarVenta);
       if(!nombreProducto)throw new Error("El repuesto no tiene nombre en el inventario.");
       if(!Number.isFinite(costoProducto))throw new Error("El costo del repuesto no es válido.");
       if(existente){
-        const r=await supabase.from("presupuesto_reparacion_items").update({cantidad:nueva,precio_unitario:precio,nombre_producto:nombreProducto}).eq("id",existente.id).select("id,orden_id,producto_id,nombre_producto,cantidad,precio_unitario,costo_unitario").single();
+        const r=await supabase.from("presupuesto_reparacion_items").update({cantidad:nueva,precio_unitario:precio,nombre_producto:nombreProducto,costo_unitario:costoProducto}).eq("id",existente.id).select("id,orden_id,producto_id,nombre_producto,cantidad,precio_unitario,costo_unitario").single();
         if(r.error)throw new Error(r.error.message);
       }else{
         const r=await supabase.from("presupuesto_reparacion_items").insert({orden_id:orden.id,producto_id:p.id,nombre_producto:nombreProducto,cantidad:q,costo_unitario:costoProducto,precio_unitario:precio}).select("id,orden_id,producto_id,nombre_producto,cantidad,precio_unitario,costo_unitario").single();
@@ -255,7 +257,7 @@ export default function ReparacionDetallePage(){
     finally{setGuardando(false);}
   };
   const eliminarRepuesto=async(id:number)=>{setGuardando(true);setError("");const{error:e}=await supabase.from("presupuesto_reparacion_items").delete().eq("id",id);if(e)setError(e.message);else setMensaje("Repuesto eliminado.");await cargar();setGuardando(false);};
-  const guardarPresupuesto=async(enviar:boolean)=>{if(!orden)return;const mano=Math.max(0,Number(manoObra)||0);if(items.length===0&&mano<=0)return setError("Agregá al menos un repuesto o una mano de obra.");setGuardando(true);setError("");const{error:e}=await supabase.from("ordenes_reparacion").update({presupuesto_mano_obra:mano,estado:enviar?"ESPERANDO APROBACIÓN":"PRESUPUESTADO"}).eq("id",orden.id);if(e)setError(`No se pudo guardar el presupuesto: ${e.message}`);else{setOrden({...orden,presupuesto_mano_obra:mano,estado:enviar?"ESPERANDO APROBACIÓN":"PRESUPUESTADO"});setMensaje(enviar?"Presupuesto enviado a aprobación.":"Presupuesto guardado correctamente.");}setGuardando(false);};
+  const guardarPresupuesto=async(enviar:boolean)=>{if(!orden)return;const mano=Math.max(0,Number(manoObra)||0);if(items.length===0&&mano<=0)return setError("Agregá al menos un repuesto o una mano de obra.");setGuardando(true);setError("");const{error:e}=await supabase.from("ordenes_reparacion").update({presupuesto_mano_obra:mano,cotizacion_dolar_blue:dolarVenta,estado:enviar?"ESPERANDO APROBACIÓN":"PRESUPUESTADO"}).eq("id",orden.id);if(e)setError(`No se pudo guardar el presupuesto: ${e.message}`);else{setOrden({...orden,presupuesto_mano_obra:mano,estado:enviar?"ESPERANDO APROBACIÓN":"PRESUPUESTADO"});setMensaje(enviar?"Presupuesto enviado a aprobación.":"Presupuesto guardado correctamente.");}setGuardando(false);};
 
   const consumirRepuestosYComenzar=async()=>{if(!orden||guardando)return;setGuardando(true);setError("");setMensaje("");try{
     const{error:ue}=await supabase.rpc("iniciar_reparacion",{p_orden_id:orden.id});
@@ -268,7 +270,7 @@ export default function ReparacionDetallePage(){
   const estadoPago=saldo<=0&&total>0?"PAGADO":totalPagado>0?"PAGO PARCIAL":"PENDIENTE";
   const registrarPago=async()=>{if(!orden||guardando)return;const monto=Number(montoPago);if(!Number.isFinite(monto)||monto<=0){setError("Ingresá un monto de pago válido.");return;}if(monto>saldo+0.01){setError(`El pago supera el saldo pendiente de ${dinero(saldo)}.`);return;}setGuardando(true);setError("");setMensaje("");
     try{
-      const r=await supabase.from("pagos_reparacion").insert({taller_id:orden.taller_id??null,orden_id:orden.id,monto,monto_usd:monto,metodo_pago:metodoPago,concepto:"Pago de reparación",observaciones:notasPago.trim()||null,fecha_pago:new Date().toISOString()}).select("id").single();
+      const r=await supabase.from("pagos_reparacion").insert({taller_id:orden.taller_id??null,orden_id:orden.id,monto,monto_usd:dolarVenta>0?monto/dolarVenta:null,cotizacion_dolar_blue:dolarVenta,metodo_pago:metodoPago,concepto:"Pago de reparación",observaciones:notasPago.trim()||null,fecha_pago:new Date().toISOString()}).select("id").single();
       if(r.error)throw new Error(r.error.message);
       const medio=metodoPago==="TRANSFERENCIA"?"BANCO":metodoPago==="MERCADO PAGO"||metodoPago==="MERCADO_PAGO"?"MERCADO_PAGO":metodoPago;
       const {error:cajaError}=await supabase.from("movimientos_caja").insert({taller_id:orden.taller_id??1,tipo:"INGRESO",medio,monto,concepto:"Pago reparación #"+orden.id,cliente_id:orden.cliente_id??null,orden_id:orden.id});
