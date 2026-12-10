@@ -1293,19 +1293,12 @@ export default function VentasPage() {
                         </p>
 
                         <p className="mt-2 text-sm font-semibold text-gray-900">
-                          {moneda(
-                            numero(
-                              venta.total
-                            )
-                          )}
-
+                          {moneda(numero(venta.total))}
+                        </p>
+                        <p className="text-[11px] font-medium text-gray-500">
+                          {monedaUSD(numero(venta.total) / (numero(venta.cotizacion_dolar_blue) || dolarVenta || 1))}
                           {" • "}
-
-                          {venta.detalles
-                            ?.length ||
-                            0}
-
-                          {" producto(s)"}
+                          {venta.detalles?.length || 0} producto(s)
                         </p>
                       </div>
 
