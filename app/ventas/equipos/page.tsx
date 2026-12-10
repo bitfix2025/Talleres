@@ -99,7 +99,7 @@ export default function VentasEquiposPage(){
     <label className="mt-4 block text-sm font-bold">Cliente<select value={clienteId} onChange={e=>setClienteId(e.target.value)} className="mt-1 h-11 w-full rounded-xl border px-3 font-normal"><option value="">Consumidor final</option>{clientes.map(c=><option key={c.id} value={c.id}>{c.nombre}{c.telefono?" — "+c.telefono:""}</option>)}</select></label>
     <label className="mt-3 block text-sm font-bold">Forma de pago<select value={metodoPago} onChange={e=>setMetodoPago(e.target.value)} className="mt-1 h-11 w-full rounded-xl border px-3 font-normal"><option>EFECTIVO</option><option>TRANSFERENCIA</option><option>MERCADO PAGO</option><option>USDT</option></select></label>
     <label className="mt-3 block text-sm font-bold">Observaciones<textarea value={observaciones} onChange={e=>setObservaciones(e.target.value)} rows={3} className="mt-1 w-full rounded-xl border px-3 py-2 font-normal"/></label>
-    <button disabled={saving} className="mt-4 h-12 w-full rounded-xl bg-[#18a66b] text-sm font-black text-white disabled:opacity-60">{saving?"Registrando...":"Confirmar venta"}</button></>:<div className="mt-6 rounded-2xl bg-gray-50 p-6 text-center text-sm text-gray-500">Seleccioná uno o varios equipos para ver costo, precio y ganancia.</div>}
+    <button disabled={saving||dolarVenta<=0} className="mt-4 h-12 w-full rounded-xl bg-[#18a66b] text-sm font-black text-white disabled:opacity-60">{saving?"Registrando...":"Confirmar venta"}</button></>:<div className="mt-6 rounded-2xl bg-gray-50 p-6 text-center text-sm text-gray-500">Seleccioná uno o varios equipos para ver costo, precio y ganancia.</div>}
    </aside>
   </form>}
  </div></main>
