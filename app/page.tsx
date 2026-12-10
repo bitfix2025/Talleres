@@ -32,6 +32,7 @@ import {
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { normalizarRol, puedeAcceder, type RolUsuario } from "../lib/roles";
+import DolarHoy from "../components/DolarHoy";
 
 export default function Home() {
   const router = useRouter();
@@ -453,6 +454,9 @@ export default function Home() {
           {/* DASHBOARD */}
           <div className="mx-auto max-w-[1500px] p-5 md:p-8">
             {/* CABECERA */}
+            <div className="mb-4 flex justify-end">
+              <DolarHoy />
+            </div>
             <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-[#18a66b]">
