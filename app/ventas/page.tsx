@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { supabase } from "@/lib/supabase";
+import { useDolarBlue } from "@/lib/useDolarBlue";
 
 import {
   Plus,
@@ -101,12 +102,13 @@ const numero = (valor: unknown): number => {
 const moneda = (valor: number) =>
   new Intl.NumberFormat("es-AR", {
     style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
+    currency: "ARS",
+    maximumFractionDigits: 0,
   }).format(numero(valor));
 
 export default function VentasPage() {
   const router = useRouter();
+  const dolarVenta = useDolarBlue();
 
   const [ventas, setVentas] = useState<Venta[]>([]);
   const [productos, setProductos] = useState<Producto[]>([]);
@@ -390,8 +392,12 @@ export default function VentasPage() {
       return false;
     }
 
-    const precio = numero(producto.precio);
-    const costo = numero(producto.costo);
+    if (dolarVenta <= 0) {
+      setError("Todavía no está disponible la cotización del dólar. Esperá unos segundos y volvé a intentar.");
+      return false;
+    }
+    const precio = Math.round(numero(producto.precio) * dolarVenta);
+    const costo = Math.round(numero(producto.costo) * dolarVenta);
     const stock = numero(producto.stock_actual);
 
     if (stock <= 0) {
