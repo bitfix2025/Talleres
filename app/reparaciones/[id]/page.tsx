@@ -190,7 +190,30 @@ export default function ReparacionDetallePage(){
     const permitidos:Record<string,string|undefined>={"RECIBIDO":"DIAGNÓSTICO","DIAGNOSTICO":"PRESUPUESTADO","PRESUPUESTADO":"ESPERANDO APROBACIÓN","ESPERANDO APROBACION":"APROBADO","APROBADO":"EN REPARACIÓN","EN REPARACION":"LISTO PARA ENTREGAR","LISTO PARA ENTREGAR":"ENTREGADO"};
     const esperado=permitidos[normalizar(orden.estado)];
     if(normalizar(db)!==normalizar(esperado)){setError(`No se puede pasar de ${orden.estado||"-"} a ${db} desde esta acción.`);return;}
-    setGuardando(true);setError("");setMensaje("");const anterior=orden.estado||null;const payload:any={estado:db};const{error:e}=await supabase.from("ordenes_reparacion").update(payload).eq("id",orden.id);if(e){setError(e.message);}else{await supabase.rpc("registrar_historial_reparacion",{p_orden_id:orden.id,p_tipo:"ESTADO",p_estado_anterior:anterior,p_estado_nuevo:db,p_descripcion:`Estado cambiado de ${anterior||"-"} a ${db}.`});setOrden({...orden,estado:db});setMensaje(`Estado actualizado a ${db}.`);}setGuardando(false);};
+    setGuardando(true);setError("");setMensaje("");
+    try{
+      if(normalizar(db)==="ENTREGADO"&&saldo>0){
+        if(total<=0)throw new Error("No se puede entregar una reparación sin un presupuesto total registrado.");
+        const medio=metodoPago==="TRANSFERENCIA"?"BANCO":metodoPago==="MERCADO PAGO"||metodoPago==="MERCADO_PAGO"?"MERCADO_PAGO":metodoPago;
+        const montoPendiente=Number(saldo.toFixed(2));
+        const pago=await supabase.from("pagos_reparacion").insert({taller_id:orden.taller_id??null,orden_id:orden.id,monto:montoPendiente,monto_usd:montoPendiente,metodo_pago:metodoPago,concepto:"Pago final al entregar",observaciones:"Cobro automático al entregar el equipo.",fecha_pago:new Date().toISOString()}).select("id").single();
+        if(pago.error)throw new Error("No se pudo registrar el pago: "+pago.error.message);
+        const caja=await supabase.from("movimientos_caja").insert({taller_id:orden.taller_id??1,tipo:"INGRESO",medio,monto:montoPendiente,concepto:"Pago reparación #"+orden.id,cliente_id:orden.cliente_id??null,orden_id:orden.id});
+        if(caja.error){
+          await supabase.from("pagos_reparacion").delete().eq("id",pago.data.id);
+          throw new Error("No se pudo registrar el ingreso en Caja. No se marcó entregado: "+caja.error.message);
+        }
+      }
+      const anterior=orden.estado||null;
+      const{error:e}=await supabase.from("ordenes_reparacion").update({estado:db}).eq("id",orden.id);
+      if(e)throw new Error("El cobro quedó registrado, pero no se pudo actualizar el estado: "+e.message);
+      await supabase.rpc("registrar_historial_reparacion",{p_orden_id:orden.id,p_tipo:"ESTADO",p_estado_anterior:anterior,p_estado_nuevo:db,p_descripcion:normalizar(db)==="ENTREGADO"?"Equipo entregado. Cobro del saldo pendiente registrado automáticamente.":`Estado cambiado de ${anterior||"-"} a ${db}.`});
+      setOrden({...orden,estado:db});
+      setMensaje(normalizar(db)==="ENTREGADO"?(saldo>0?`Equipo entregado. Se cobró automáticamente ${dinero(saldo)} por ${metodoPago}.`:"Equipo entregado. La reparación ya estaba totalmente abonada."):`Estado actualizado a ${db}.`);
+      await cargar();
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setGuardando(false);}
+  };
   const avanzar=async()=>{if(!siguiente||!orden)return;await cambiarEstado(siguiente.db);};
    const guardarNotas=async()=>{
      if(!orden)return;
@@ -243,13 +266,14 @@ export default function ReparacionDetallePage(){
   const totalRepuestos=items.reduce((s,i)=>s+Number(i.cantidad||0)*Number(i.precio_unitario||0),0),total=totalRepuestos+(Number(manoObra)||0);
   const totalPagado=pagos.reduce((s,p)=>s+Number(p.monto||0),0),saldo=Math.max(0,total-totalPagado);
   const estadoPago=saldo<=0&&total>0?"PAGADO":totalPagado>0?"PAGO PARCIAL":"PENDIENTE";
-  const registrarPago=async()=>{if(!orden||guardando)return;const monto=Number(montoPago);if(!Number.isFinite(monto)||monto<=0)return setError("Ingresá un monto de pago válido.");if(monto>saldo+0.01)return setError(`El pago supera el saldo pendiente de ${dinero(saldo)}.`);setGuardando(true);setError("");setMensaje("");
+  const registrarPago=async()=>{if(!orden||guardando)return;const monto=Number(montoPago);if(!Number.isFinite(monto)||monto<=0){setError("Ingresá un monto de pago válido.");return;}if(monto>saldo+0.01){setError(`El pago supera el saldo pendiente de ${dinero(saldo)}.`);return;}setGuardando(true);setError("");setMensaje("");
     try{
-      const r=await supabase.from("pagos_reparacion").insert({taller_id:orden.taller_id??null,orden_id:orden.id,monto,monto_usd:monto,metodo_pago:metodoPago,concepto:"Pago de reparación",observaciones:notasPago.trim()||null,fecha_pago:new Date().toISOString()}).select("id,monto,monto_usd,metodo_pago,concepto,observaciones,fecha_pago,created_at").single();
+      const r=await supabase.from("pagos_reparacion").insert({taller_id:orden.taller_id??null,orden_id:orden.id,monto,monto_usd:monto,metodo_pago:metodoPago,concepto:"Pago de reparación",observaciones:notasPago.trim()||null,fecha_pago:new Date().toISOString()}).select("id").single();
       if(r.error)throw new Error(r.error.message);
-      const {error:cajaError}=await supabase.from("movimientos_caja").insert({taller_id:orden.taller_id??1,tipo:"INGRESO",medio:metodoPago==="TRANSFERENCIA"?"BANCO":metodoPago==="MERCADO PAGO"||metodoPago==="MERCADO_PAGO"?"MERCADO_PAGO":metodoPago==="USDT"?"USDT":"EFECTIVO",monto,concepto:"Pago reparación #"+orden.id,cliente_id:orden.cliente_id??null,orden_id:orden.id});
-      if(cajaError)throw new Error("El pago se guardó, pero no se pudo registrar en caja: "+cajaError.message);
-            setMontoPago("");setNotasPago("");setMensaje(`Pago registrado: ${dinero(monto)}.`);await cargar();
+      const medio=metodoPago==="TRANSFERENCIA"?"BANCO":metodoPago==="MERCADO PAGO"||metodoPago==="MERCADO_PAGO"?"MERCADO_PAGO":metodoPago;
+      const {error:cajaError}=await supabase.from("movimientos_caja").insert({taller_id:orden.taller_id??1,tipo:"INGRESO",medio,monto,concepto:"Pago reparación #"+orden.id,cliente_id:orden.cliente_id??null,orden_id:orden.id});
+      if(cajaError){await supabase.from("pagos_reparacion").delete().eq("id",r.data.id);throw new Error("No se pudo registrar en Caja; el pago no quedó guardado. "+cajaError.message);}
+      setMontoPago("");setNotasPago("");setMensaje(`Pago registrado: ${dinero(monto)}.`);await cargar();
     }catch(e){setError(`No se pudo registrar el pago: ${e instanceof Error?e.message:String(e)}`);}finally{setGuardando(false);}
   };
   if(cargando) return <main className="min-h-screen bg-[#f5f6f8] flex items-center justify-center"><Loader2 size={32} className="animate-spin"/></main>;
@@ -367,7 +391,7 @@ export default function ReparacionDetallePage(){
             <input type="number" min="0.01" step="0.01" max={saldo} value={montoPago} onChange={e=>setMontoPago(e.target.value)} placeholder="Monto" className="h-11 rounded-xl border px-4"/>
             <select value={metodoPago} onChange={e=>setMetodoPago(e.target.value)} className="h-11 rounded-xl border px-4"><option>EFECTIVO</option><option>TRANSFERENCIA</option><option>MERCADO PAGO</option><option>USDT</option></select>
             <input value={notasPago} onChange={e=>setNotasPago(e.target.value)} placeholder="Nota del pago (opcional)" className="h-11 rounded-xl border px-4"/>
-            <button disabled={guardando} onClick={registrarPago} className="h-11 rounded-xl bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700"><CreditCard size={16} className="mr-1 inline"/>Registrar pago</button>
+            <button type="button" disabled={guardando} onClick={registrarPago} className="h-11 rounded-xl bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700"><CreditCard size={16} className="mr-1 inline"/>Registrar pago</button>
           </div>}
           {pagos.length>0&&<div className="mt-5 overflow-hidden rounded-xl border"><div className="grid grid-cols-[1fr_130px_130px] bg-gray-50 px-4 py-3 text-xs font-bold uppercase text-gray-400"><span>Fecha</span><span>Método</span><span className="text-right">Monto</span></div>{pagos.map(p=><div key={p.id} className="grid grid-cols-[1fr_130px_130px] border-t px-4 py-3 text-sm"><span>{fecha(p.created_at)}</span><span className="font-semibold">{p.metodo_pago}</span><span className="text-right font-black">{dinero(p.monto)}</span></div>)}</div>}
         </div>
