@@ -681,6 +681,11 @@ export default function VentasPage() {
 
     setError("");
 
+    if (dolarVenta <= 0) {
+      setError("Todavía no está disponible la cotización del dólar. Esperá unos segundos y volvé a intentar.");
+      return;
+    }
+
     if (detalles.length === 0) {
       setError(
         "Agrega al menos un producto."
@@ -753,6 +758,7 @@ export default function VentasPage() {
           observaciones:
             observaciones.trim() ||
             null,
+          cotizacion_dolar_blue: dolarVenta,
         })
         .select()
         .single();
