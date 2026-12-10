@@ -85,6 +85,7 @@ type Venta = {
   subtotal: number;
   descuento: number;
   total: number;
+  cotizacion_dolar_blue?: number | null;
   ganancia: number;
   metodo_pago: string | null;
   estado: string;
@@ -100,11 +101,10 @@ const numero = (valor: unknown): number => {
 };
 
 const moneda = (valor: number) =>
-  new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    maximumFractionDigits: 0,
-  }).format(numero(valor));
+  new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(numero(valor));
+
+const monedaUSD = (valor: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(numero(valor));
 
 export default function VentasPage() {
   const router = useRouter();
@@ -1642,21 +1642,15 @@ export default function VentasPage() {
                                       +
                                     </button>
 
-                                    <span className="text-[11px] text-gray-400">
-                                      ×{" "}
-                                      {moneda(
-                                        detalle.precio_unitario
-                                      )}
+                                    <span className="text-[11px] text-gray-500">
+                                      × {monedaUSD(detalle.precio_unitario / (dolarVenta || 1))} · {moneda(detalle.precio_unitario)}
                                     </span>
                                   </div>
                                 </div>
 
                                 <div className="shrink-0 text-right">
-                                  <p className="text-sm font-black text-gray-900">
-                                    {moneda(
-                                      detalle.subtotal
-                                    )}
-                                  </p>
+                                  <p className="text-sm font-black text-gray-900">{moneda(detalle.subtotal)}</p>
+                                  <p className="text-[11px] font-semibold text-gray-500">{monedaUSD(detalle.subtotal / (dolarVenta || 1))}</p>
 
                                   <button
                                     type="button"
@@ -1735,9 +1729,7 @@ export default function VentasPage() {
                                 producto.stock_actual
                               }{" "}
                               —{" "}
-                              {moneda(
-                                numero(producto.precio) * dolarVenta
-                              )}
+                              {monedaUSD(numero(producto.precio))} · {moneda(numero(producto.precio) * dolarVenta)}
                             </option>
                           )
                         )}
@@ -1779,11 +1771,8 @@ export default function VentasPage() {
                             Precio venta
                           </p>
 
-                          <p className="mt-1 text-sm font-black text-gray-900">
-                            {moneda(
-                              numero(productoActual.precio) * dolarVenta
-                            )}
-                          </p>
+                          <p className="mt-1 text-sm font-black text-gray-900">{monedaUSD(numero(productoActual.precio))}</p>
+                          <p className="text-[11px] text-gray-500">{moneda(numero(productoActual.precio) * dolarVenta)}</p>
                         </div>
 
                         <div className="rounded-lg bg-white p-2">
@@ -1930,11 +1919,7 @@ export default function VentasPage() {
                           Subtotal
                         </span>
 
-                        <span className="font-bold text-gray-900">
-                          {moneda(
-                            subtotalVenta
-                          )}
-                        </span>
+                        <span className="text-right font-bold text-gray-900">{moneda(subtotalVenta)}<span className="block text-[11px] font-medium text-gray-500">{monedaUSD(subtotalVenta / (dolarVenta || 1))}</span></span>
                       </div>
 
                       <div className="mt-3 flex items-center justify-between text-sm">
@@ -1942,12 +1927,7 @@ export default function VentasPage() {
                           Descuento
                         </span>
 
-                        <span className="font-bold text-gray-900">
-                          -{" "}
-                          {moneda(
-                            descuentoNumero
-                          )}
-                        </span>
+                        <span className="text-right font-bold text-gray-900">- {moneda(descuentoNumero)}<span className="block text-[11px] font-medium text-gray-500">- {monedaUSD(descuentoNumero / (dolarVenta || 1))}</span></span>
                       </div>
 
                       <div className="mt-4 border-t border-[#bcebd5] pt-4">
@@ -1957,11 +1937,7 @@ export default function VentasPage() {
                             TOTAL
                           </span>
 
-                          <span className="text-3xl font-black tracking-tight text-[#148f5c]">
-                            {moneda(
-                              totalVenta
-                            )}
-                          </span>
+                          <span className="text-right text-3xl font-black tracking-tight text-[#148f5c]">{moneda(totalVenta)}<span className="mt-1 block text-base font-bold">{monedaUSD(totalVenta / (dolarVenta || 1))}</span></span>
                         </div>
 
                         <div className="mt-3 flex items-center justify-between text-xs">
@@ -2153,13 +2129,7 @@ export default function VentasPage() {
                   Total
                 </span>
 
-                <span className="text-lg font-black text-[#18a66b]">
-                  {moneda(
-                    numero(
-                      ventaSeleccionada.total
-                    )
-                  )}
-                </span>
+                <span className="text-right text-lg font-black text-[#18a66b]">{moneda(numero(ventaSeleccionada.total))}<span className="block text-xs font-semibold text-gray-500">{monedaUSD(numero(ventaSeleccionada.total) / (numero(ventaSeleccionada.cotizacion_dolar_blue) || dolarVenta || 1))}</span></span>
               </div>
 
               <div className="mt-2 flex justify-between text-xs">
