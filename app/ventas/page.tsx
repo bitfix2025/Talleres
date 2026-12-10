@@ -1743,7 +1743,7 @@ export default function VentasPage() {
                               }{" "}
                               —{" "}
                               {moneda(
-                                producto.precio
+                                numero(producto.precio) * dolarVenta
                               )}
                             </option>
                           )
@@ -1788,7 +1788,7 @@ export default function VentasPage() {
 
                           <p className="mt-1 text-sm font-black text-gray-900">
                             {moneda(
-                              productoActual.precio
+                              numero(productoActual.precio) * dolarVenta
                             )}
                           </p>
                         </div>
@@ -1812,7 +1812,7 @@ export default function VentasPage() {
 
                           <p className="mt-1 text-sm font-black text-gray-900">
                             {moneda(
-                              productoActual.costo
+                              numero(productoActual.costo) * dolarVenta
                             )}
                           </p>
                         </div>
