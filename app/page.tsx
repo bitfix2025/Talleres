@@ -469,7 +469,9 @@ export default function Home() {
                 </p>
               </div>
 
-              <button
+              <div className="flex flex-wrap items-center gap-5">
+                <DolarHoy />
+                <button
                 type="button"
                 onClick={() => irA("/reparaciones/nueva")}
                 className="group inline-flex items-center justify-center gap-2 rounded-xl bg-[#18a66b] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#18a66b]/20 transition hover:bg-[#148f5c] active:scale-[0.98]"
@@ -480,7 +482,8 @@ export default function Home() {
                 />
 
                 Nueva reparación
-              </button>
+                </button>
+              </div>
             </div>
 
             {/* METRICAS */}
