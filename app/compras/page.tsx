@@ -13,6 +13,7 @@ import {
   ShoppingCart,
   User,
   DollarSign,
+  Wallet,
   Trash2,
   Eye,
   CheckCircle2,
@@ -77,6 +78,7 @@ type OrdenCompra = {
   estado: "PENDIENTE" | "RECIBIDA" | "CANCELADA";
   fecha: string;
   total: number;
+  pagado?: number;
   created_at: string;
   proveedor?: Proveedor;
   detalles?: OrdenCompraDetalle[];
@@ -137,6 +139,12 @@ export default function ComprasPage() {
   const [guardandoRecepcion, setGuardandoRecepcion] =
     useState(false);
 
+  const [ordenPagoSeleccionada, setOrdenPagoSeleccionada] =
+    useState<OrdenCompra | null>(null);
+  const [montoPago, setMontoPago] = useState("");
+  const [medioPago, setMedioPago] = useState("EFECTIVO");
+  const [guardandoPago, setGuardandoPago] = useState(false);
+
   useEffect(() => {
     cargarDatos();
   }, []);
@@ -153,6 +161,7 @@ export default function ComprasPage() {
         proveedoresRes,
         productosRes,
         detallesRes,
+        pagosRes,
       ] = await Promise.all([
         supabase
           .from("ordenes_compra")
@@ -174,20 +183,28 @@ export default function ComprasPage() {
         supabase
           .from("ordenes_compra_detalles")
           .select("id,orden_id,producto_id,cantidad,precio_unitario,subtotal,cantidad_recibida"),
+        supabase
+          .from("pagos_orden_compra")
+          .select("orden_compra_id,monto")
+          .eq("taller_id", TALLER_ID),
       ]);
 
-      const primero = ordenesRes.error || proveedoresRes.error || productosRes.error || detallesRes.error;
+      const primero = ordenesRes.error || proveedoresRes.error || productosRes.error || detallesRes.error || pagosRes.error;
       if (primero) throw new Error(primero.message);
 
       const proveedoresData = (proveedoresRes.data || []) as Proveedor[];
       const productosData = (productosRes.data || []) as Producto[];
       const detallesData = (detallesRes.data || []) as OrdenCompraDetalle[];
+      const pagosData = (pagosRes.data || []) as { orden_compra_id: number; monto: number }[];
       const proveedoresMap = new Map(proveedoresData.map(p => [Number(p.id), p]));
       const productosMap = new Map(productosData.map(p => [Number(p.id), p]));
 
       const ordenesData = (ordenesRes.data || []).map((orden: any) => ({
         ...orden,
         proveedor: proveedoresMap.get(Number(orden.proveedor_id)),
+        pagado: pagosData
+          .filter(p => Number(p.orden_compra_id) === Number(orden.id))
+          .reduce((sum, p) => sum + Number(p.monto || 0), 0),
         detalles: detallesData
           .filter(d => Number(d.orden_id) === Number(orden.id))
           .map(d => ({
@@ -565,6 +582,45 @@ export default function ComprasPage() {
     }
   };
 
+  const registrarPagoCompra = async () => {
+    if (!ordenPagoSeleccionada) return;
+    const monto = Number(montoPago);
+    const pagado = Number(ordenPagoSeleccionada.pagado || 0);
+    const saldo = Math.max(0, Number(ordenPagoSeleccionada.total || 0) - pagado);
+
+    if (!Number.isFinite(monto) || monto <= 0) {
+      setError("Ingresa un importe válido para el pago.");
+      return;
+    }
+    if (monto > saldo + 0.001) {
+      setError("El pago no puede superar el saldo pendiente de la orden.");
+      return;
+    }
+
+    setGuardandoPago(true);
+    setError("");
+    try {
+      const { error: errorPago } = await supabase.rpc("registrar_pago_orden_compra", {
+        p_orden_id: ordenPagoSeleccionada.id,
+        p_monto: monto,
+        p_medio: medioPago,
+        p_concepto: "Pago compra " + ordenPagoSeleccionada.numero,
+      });
+      if (errorPago) throw errorPago;
+
+      await cargarDatos();
+      setOrdenPagoSeleccionada(null);
+      setMontoPago("");
+      setMedioPago("EFECTIVO");
+      setMensaje("Pago registrado. El egreso ya figura en Caja y Facturación.");
+      setTimeout(() => setMensaje(""), 3500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo registrar el pago.");
+    } finally {
+      setGuardandoPago(false);
+    }
+  };
+
   const recibirOrden = async () => {
     if (!ordenSeleccionada) return;
 
@@ -642,11 +698,10 @@ export default function ComprasPage() {
     ).length;
 
     const totalGastado = ordenes
-      .filter((o) => o.estado === "RECIBIDA")
-      .reduce(
-        (sum, o) => sum + Number(o.total || 0),
-        0
-      );
+      .reduce((sum, o) => sum + Number(o.pagado || 0), 0);
+    const totalPendientePago = ordenes
+      .filter((o) => o.estado !== "CANCELADA")
+      .reduce((sum, o) => sum + Math.max(0, Number(o.total || 0) - Number(o.pagado || 0)), 0);
 
     const totalOrdenes = ordenes.length;
 
@@ -654,6 +709,7 @@ export default function ComprasPage() {
       pendientes,
       recibidas,
       totalGastado,
+      totalPendientePago,
       totalOrdenes,
     };
   }, [ordenes]);
@@ -878,12 +934,19 @@ export default function ComprasPage() {
 
               <StatCard
                 icon={<DollarSign size={18} />}
-                label="Total gastado"
+                label="Total pagado"
                 value={moneda(
                   estadisticas.totalGastado
                 )}
-                helper="Compras recibidas"
+                helper="Dinero que ya salió de caja"
                 iconClass="bg-blue-50 text-blue-600"
+              />
+              <StatCard
+                icon={<Wallet size={18} />}
+                label="Pendiente de pago"
+                value={moneda(estadisticas.totalPendientePago)}
+                helper="Saldo adeudado a proveedores"
+                iconClass="bg-red-50 text-red-600"
               />
             </div>
 
@@ -1055,9 +1118,30 @@ export default function ComprasPage() {
                               <p className="mt-1 text-lg font-black text-gray-950">
                                 {moneda(orden.total)}
                               </p>
+                              <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                                Pagado: {moneda(orden.pagado || 0)}
+                              </p>
+                              <p className="text-[11px] font-semibold text-red-600">
+                                Saldo: {moneda(Math.max(0, orden.total - Number(orden.pagado || 0)))}
+                              </p>
                             </div>
 
-                            {pendiente ? (
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              {Number(orden.pagado || 0) + 0.001 < Number(orden.total || 0) && orden.estado !== "CANCELADA" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setError("");
+                                    setOrdenPagoSeleccionada(orden);
+                                    setMontoPago(String(Math.max(0, Number(orden.total || 0) - Number(orden.pagado || 0)).toFixed(2)));
+                                  }}
+                                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#18a66b] bg-white px-4 py-2.5 text-xs font-bold text-[#148f5c] hover:bg-[#f1fbf6]"
+                                >
+                                  <DollarSign size={15} />
+                                  Registrar pago
+                                </button>
+                              )}
+                              {pendiente ? (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1093,6 +1177,7 @@ export default function ComprasPage() {
                                 <ArrowUpRight size={17} />
                               </div>
                             )}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -2155,6 +2240,50 @@ export default function ComprasPage() {
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {/* MODAL REGISTRAR PAGO DE COMPRA */}
+      {ordenPagoSeleccionada && (
+        <Modal
+          title={`Registrar pago · ${ordenPagoSeleccionada.numero}`}
+          onClose={() => {
+            if (guardandoPago) return;
+            setOrdenPagoSeleccionada(null);
+            setMontoPago("");
+          }}
+        >
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-[#dcefe5] bg-[#f7fcf9] p-4">
+              <p className="text-sm font-black text-gray-950">{ordenPagoSeleccionada.proveedor?.nombre || "Proveedor"}</p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div><p className="text-[10px] font-bold uppercase text-gray-400">Total orden</p><p className="mt-1 font-black">{moneda(ordenPagoSeleccionada.total)}</p></div>
+                <div><p className="text-[10px] font-bold uppercase text-gray-400">Ya pagado</p><p className="mt-1 font-black text-emerald-700">{moneda(ordenPagoSeleccionada.pagado || 0)}</p></div>
+                <div className="col-span-2"><p className="text-[10px] font-bold uppercase text-gray-400">Saldo pendiente</p><p className="mt-1 text-xl font-black text-red-600">{moneda(Math.max(0, ordenPagoSeleccionada.total - Number(ordenPagoSeleccionada.pagado || 0)))}</p></div>
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-gray-600">Importe que pagaste (USD)</label>
+              <input type="number" min="0.01" max={Math.max(0, ordenPagoSeleccionada.total - Number(ordenPagoSeleccionada.pagado || 0))} step="0.01" value={montoPago} onChange={e => setMontoPago(e.target.value)} className="h-12 w-full rounded-xl border border-gray-200 bg-[#f8faf9] px-3 text-sm outline-none focus:border-[#18a66b]" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-gray-600">¿De dónde salió el dinero?</label>
+              <select value={medioPago} onChange={e => setMedioPago(e.target.value)} className="h-12 w-full rounded-xl border border-gray-200 bg-[#f8faf9] px-3 text-sm">
+                <option value="EFECTIVO">Efectivo</option>
+                <option value="BANCO">Banco / Transferencia</option>
+                <option value="MERCADO_PAGO">Mercado Pago</option>
+                <option value="USDT">USDT</option>
+              </select>
+            </div>
+            <p className="text-xs leading-5 text-gray-500">Este pago se registrará como egreso en Caja y Facturación. Si pagas una parte, el resto seguirá pendiente.</p>
+            <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
+              <button type="button" disabled={guardandoPago} onClick={() => setOrdenPagoSeleccionada(null)} className="rounded-xl px-4 py-2.5 text-sm font-bold text-gray-500 hover:bg-gray-100">Cancelar</button>
+              <button type="button" disabled={guardandoPago || !Number(montoPago) || Number(montoPago) <= 0} onClick={registrarPagoCompra} className="inline-flex items-center gap-2 rounded-xl bg-[#18a66b] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+                {guardandoPago && <Loader2 size={16} className="animate-spin" />}
+                Confirmar pago
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
 
