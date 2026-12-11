@@ -16,6 +16,13 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Boxes,
+  BatteryCharging,
+  Cable,
+  Smartphone,
+  Cpu,
+  Headphones,
+  Wrench,
+  Grid2X2,
   CheckCircle2,
   DollarSign,
   Edit3,
@@ -1051,38 +1058,13 @@ export default function InventarioPage() {
         </div>
 
         {/* ENCABEZADO */}
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-[#18a66b]">
-              Gestión
-            </p>
-
-            <h1 className="mt-2 text-3xl font-black tracking-tight text-gray-950">
-              Inventario
-            </h1>
-
-            <p className="mt-2 max-w-xl text-sm text-gray-500">
-              Controlá repuestos, componentes,
-              accesorios y stock del taller desde
-              un solo lugar.
-            </p>
-
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#18a66b]">CATÁLOGO INTERNO</p>
+            <h1 className="mt-1 text-3xl font-black tracking-tight text-gray-950">Inventario</h1>
+            <p className="mt-1 text-sm text-gray-500">Encontrá y administrá todos los productos de tu taller.</p>
           </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              setMostrarNuevo(true)
-            }
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#18a66b] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-[#18a66b]/15 transition hover:bg-[#148f5c] active:scale-[0.98]"
-          >
-            <Plus size={17} />
-            Agregar producto
-          </button>
-
+          <button type="button" onClick={() => setMostrarNuevo(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#18a66b] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#148f5c]"><Plus size={17} /> Agregar producto</button>
         </div>
 
         {/* MENSAJE */}
@@ -1121,142 +1103,43 @@ export default function InventarioPage() {
           </div>
         )}
 
-        {/* ESTADÍSTICAS */}
-
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-          <StatCard
-            icon={<Package size={19} />}
-            label="Productos"
-            value={String(
-              estadisticas.productos
-            )}
-          />
-
-          <StatCard
-            icon={<Boxes size={19} />}
-            label="Unidades"
-            value={String(
-              estadisticas.unidades
-            )}
-          />
-
-          <StatCard
-            icon={
-              <AlertTriangle
-                size={19}
-              />
-            }
-            label="Stock bajo"
-            value={String(
-              estadisticas.bajos
-            )}
-          />
-
-          <StatCard
-            icon={
-              <DollarSign size={19} />
-            }
-            label="Valor del inventario"
-            value={moneda(
-              estadisticas.valor
-            )}
-          />
-
+        {/* RESUMEN */}
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-gray-200 bg-white px-5 py-3 text-sm">
+          <span className="font-bold text-gray-900">{estadisticas.productos} <span className="font-medium text-gray-500">productos</span></span><span className="text-gray-300">|</span>
+          <span className="font-bold text-gray-900">{estadisticas.unidades} <span className="font-medium text-gray-500">unidades en stock</span></span><span className="text-gray-300">|</span>
+          <span className={estadisticas.bajos + estadisticas.agotados > 0 ? "font-bold text-amber-700" : "font-bold text-emerald-700"}>{estadisticas.bajos + estadisticas.agotados} <span className="font-medium">con alerta de stock</span></span>
+          <span className="ml-auto text-xs text-gray-400">Valor de costo: {moneda(estadisticas.valor)}</span>
         </div>
 
         {/* INVENTARIO */}
 
         <section className="mt-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
 
-          {/* FILTROS */}
-
-          <div className="border-b border-gray-100 p-5">
-
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-
-              <div className="relative w-full lg:max-w-md">
-
-                <Search
-                  size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                />
-
-                <input
-                  value={busqueda}
-                  onChange={(event) =>
-                    setBusqueda(
-                      event.target.value
-                    )
-                  }
-                  placeholder="Buscar producto, modelo, SKU o código de barras..."
-                  className="h-11 w-full rounded-xl border border-gray-200 bg-[#f8faf9] pl-10 pr-4 text-sm outline-none transition focus:border-[#18a66b] focus:bg-white focus:ring-2 focus:ring-[#18a66b]/10"
-                />
-
-              </div>
-
-              <div className="flex gap-2 overflow-x-auto">
-
-                {[
-                  ["TODOS", "Todos"],
-                  ["BAJO", "Stock bajo"],
-                  ["AGOTADO", "Agotados"],
-                ].map(
-                  ([valor, etiqueta]) => (
-                    <button
-                      key={valor}
-                      type="button"
-                      onClick={() =>
-                        setFiltro(
-                          valor as typeof filtro
-                        )
-                      }
-                      className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition ${
-                        filtro === valor
-                          ? "bg-[#e9f8f1] text-[#148f5c]"
-                          : "bg-gray-100 text-gray-500 hover:bg-gray-200"
-                      }`}
-                    >
-                      {etiqueta}
-                    </button>
-                  )
-                )}
-
-              </div>
-
+          {/* BUSCADOR Y CATEGORÍAS */}
+          <div className="border-b border-gray-100 p-5 sm:p-6">
+            <div className="relative mx-auto max-w-3xl">
+              <Search size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="¿Qué producto estás buscando?" className="h-14 w-full rounded-2xl border border-gray-200 bg-[#f8faf9] pl-12 pr-4 text-base outline-none transition placeholder:text-gray-400 focus:border-[#18a66b] focus:bg-white focus:ring-4 focus:ring-[#18a66b]/10" />
             </div>
-
-            {/* CATEGORÍAS */}
-
-            <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-
-              {[
-                "Todas",
-                ...CATEGORIAS,
-              ].map(
-                (categoria) => (
-                  <button
-                    key={categoria}
-                    type="button"
-                    onClick={() =>
-                      setCategoriaActiva(
-                        categoria
-                      )
-                    }
-                    className={`whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold transition ${
-                      categoriaActiva ===
-                      categoria
-                        ? "border-[#18a66b] bg-[#18a66b] text-white"
-                        : "border-gray-200 bg-white text-gray-500 hover:border-[#bcebd5] hover:text-[#148f5c]"
-                    }`}
-                  >
-                    {categoria}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-black text-gray-900">Explorar por categoría</h2>
+              <div className="flex gap-1.5">
+                {[["TODOS", "Todos"], ["BAJO", "Stock bajo"], ["AGOTADO", "Agotados"]].map(([valor, etiqueta]) => (
+                  <button key={valor} type="button" onClick={() => setFiltro(valor as typeof filtro)} className={"rounded-full px-3 py-1.5 text-[11px] font-bold transition " + (filtro === valor ? "bg-[#e9f8f1] text-[#148f5c]" : "bg-gray-100 text-gray-500 hover:bg-gray-200")}>{etiqueta}</button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-10">
+              {["Todas", ...CATEGORIAS].map((categoria) => {
+                const cantidad = categoria === "Todas" ? productos.length : productos.filter((p) => p.categoria === categoria).length;
+                const Icono = categoria === "Baterías" ? BatteryCharging : categoria === "Flex / Conectores" ? Cable : categoria === "Equipos" ? Smartphone : categoria === "Componentes" ? Cpu : categoria === "Accesorios" ? Headphones : categoria === "Herramientas" ? Wrench : categoria === "Todas" ? Grid2X2 : Package;
+                return (
+                  <button key={categoria} type="button" onClick={() => setCategoriaActiva(categoria)} className={"flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-xl border px-2 py-3 text-center transition " + (categoriaActiva === categoria ? "border-[#18a66b] bg-[#e9f8f1] text-[#148f5c] shadow-sm" : "border-gray-100 bg-white text-gray-600 hover:border-[#bcebd5] hover:bg-[#fbfefc]")}>
+                    <Icono size={21} strokeWidth={1.8} /><span className="text-[11px] font-bold leading-tight">{categoria}</span><span className="text-[10px] opacity-70">{cantidad} productos</span>
                   </button>
-                )
-              )}
-
+                );
+              })}
             </div>
-
           </div>
 
           {/* CONTENIDO */}
@@ -1312,218 +1195,33 @@ export default function InventarioPage() {
 
           ) : (
 
-            <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-
-              {productosFiltrados.map(
-                (producto) => {
-                  const estado =
-                    estadoStock(
-                      producto
-                    );
-
-                  const margen =
-                    margenProducto(
-                      producto
-                    );
-
-                  return (
-                    <article
-                      key={producto.id}
-                      className="group overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:-translate-y-0.5 hover:border-[#bcebd5] hover:shadow-lg"
-                    >
-
-                      {/* FOTO */}
-
-                      <div className="relative flex h-48 items-center justify-center overflow-hidden bg-[#f6f9f7]">
-
-                        {producto.image_url ? (
-                          <img
-                            src={
-                              producto.image_url
-                            }
-                            alt={
-                              producto.nombre
-                            }
-                            className="h-full w-full object-contain p-4 transition duration-300 group-hover:scale-[1.02]"
-                          />
-                        ) : (
-                          <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#e9f8f1] text-[#18a66b]">
-                            <Package
-                              size={34}
-                            />
-                          </div>
-                        )}
-
-                        {producto.categoria && (
-                          <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-gray-600 shadow-sm">
-                            {
-                              producto.categoria
-                            }
-                          </span>
-                        )}
-
-                        <span
-                          className={`absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${estado.clase}`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${estado.punto}`}
-                          />
-                          {
-                            estado.texto
-                          }
-                        </span>
-
+            <div className="grid gap-5 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:p-6">
+              {productosFiltrados.map((producto) => {
+                const estado = estadoStock(producto);
+                return (
+                  <article key={producto.id} className="group overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:-translate-y-0.5 hover:border-[#bcebd5] hover:shadow-lg">
+                    <button type="button" onClick={() => abrirVer(producto)} className="block w-full text-left">
+                      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-white p-5">
+                        {producto.image_url ? <img src={producto.image_url} alt={producto.nombre} className="h-full w-full object-contain transition duration-300 group-hover:scale-[1.04]" /> : <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#f2f8f4] text-[#18a66b]"><Package size={34} /></div>}
+                        {producto.categoria && <span className="absolute left-3 top-3 rounded-full bg-[#f4f7f5] px-2.5 py-1 text-[10px] font-bold text-gray-500">{producto.categoria}</span>}
+                        <span className={"absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold " + estado.clase}>{estado.texto}</span>
                       </div>
-
-                      {/* INFORMACIÓN */}
-
-                      <div className="p-4">
-
-                        <div className="min-h-[66px]">
-
-                          <h3 className="line-clamp-2 text-base font-black text-gray-950">
-                            {
-                              producto.nombre
-                            }
-                          </h3>
-
-                          <p className="mt-1 line-clamp-1 text-xs text-gray-400">
-                            {[
-                              producto.marca,
-                              producto.modelo,
-                              producto.sku
-                                ? `SKU ${producto.sku}`
-                                : null,
-                            ]
-                              .filter(
-                                Boolean
-                              )
-                              .join(
-                                " · "
-                              ) ||
-                              "Sin datos adicionales"}
-                          </p>
-
+                      <div className="border-t border-gray-100 p-4">
+                        <h3 className="line-clamp-2 min-h-[42px] text-sm font-bold leading-5 text-gray-900">{producto.nombre}</h3>
+                        <p className="mt-1 min-h-[16px] truncate text-xs text-gray-400">{[producto.marca, producto.modelo].filter(Boolean).join(" · ") || " "}</p>
+                        <div className="mt-4 flex items-end justify-between gap-2">
+                          <div><p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Precio de venta</p><p className="mt-0.5 text-lg font-black text-gray-950">{moneda(producto.precio)}</p></div>
+                          <div className="text-right"><p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Disponibles</p><p className="mt-0.5 text-lg font-black text-[#148f5c]">{producto.stock_actual}</p></div>
                         </div>
-
-                        {/* COSTO / PRECIO */}
-
-                        <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#f8faf9] p-3">
-
-                          <div>
-                            <p className="text-[10px] font-bold uppercase text-gray-400">
-                              Costo
-                            </p>
-
-                            <p className="mt-0.5 text-sm font-black text-gray-700">
-                              {moneda(
-                                producto.costo
-                              )}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="text-[10px] font-bold uppercase text-gray-400">
-                              Precio
-                            </p>
-
-                            <p className="mt-0.5 text-sm font-black text-gray-950">
-                              {moneda(
-                                producto.precio
-                              )}
-                            </p>
-                          </div>
-
-                        </div>
-
-                        {/* MARGEN */}
-
-                        <div className="mt-2 flex items-center justify-between rounded-xl bg-[#f8faf9] px-3 py-2">
-
-                          <span className="text-[10px] font-bold uppercase text-gray-400">
-                            Margen
-                          </span>
-
-                          <span className="text-xs font-black text-[#148f5c]">
-                            {moneda(
-                              producto.precio -
-                                producto.costo
-                            )}{" "}
-                            ·{" "}
-                            {margen.toFixed(
-                              1
-                            )}
-                            %
-                          </span>
-
-                        </div>
-
-                        {/* STOCK */}
-
-                        <div className="mt-3 flex items-center justify-between">
-
-                          <div>
-                            <span className="text-xl font-black text-gray-950">
-                              {
-                                producto.stock_actual
-                              }
-                            </span>
-
-                            <span className="ml-1 text-xs text-gray-400">
-                              unidades
-                            </span>
-                          </div>
-
-                          <span className="text-[10px] font-semibold text-gray-400">
-                            Mín.{" "}
-                            {
-                              producto.stock_minimo
-                            }
-                          </span>
-
-                        </div>
-
-                        {/* ACCIONES */}
-
-                        <div className="mt-4 grid grid-cols-2 gap-2">
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              abrirVer(
-                                producto
-                              )
-                            }
-                            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-bold text-gray-600 transition hover:border-gray-300 hover:bg-gray-50"
-                          >
-                            <Eye size={14} />
-                            Ver
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              abrirGestionar(
-                                producto
-                              )
-                            }
-                            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#18a66b] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#148f5c]"
-                          >
-                            <Settings2
-                              size={14}
-                            />
-                            Gestionar
-                          </button>
-
-                        </div>
-
                       </div>
-
-                    </article>
-                  );
-                }
-              )}
-
+                    </button>
+                    <div className="grid grid-cols-2 gap-2 px-4 pb-4">
+                      <button type="button" onClick={() => abrirVer(producto)} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-600 transition hover:bg-gray-50">Ver detalle</button>
+                      <button type="button" onClick={() => abrirGestionar(producto)} className="rounded-lg bg-[#18a66b] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#148f5c]"><Settings2 size={13} className="mr-1 inline" />Gestionar</button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
 
