@@ -134,14 +134,25 @@ export default function Home() {
           </div>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setMenuAbierto(!menuAbierto)}
-          aria-label="Abrir menú"
-          className="rounded-xl p-2.5 text-gray-700 transition hover:bg-gray-100 active:scale-95"
-        >
-          {menuAbierto ? <X size={21} /> : <Menu size={21} />}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={cerrarSesion}
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+            className="rounded-xl p-2.5 text-red-600 transition hover:bg-red-50 active:scale-95"
+          >
+            <LogOut size={20} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenuAbierto(!menuAbierto)}
+            aria-label="Abrir menú"
+            className="rounded-xl p-2.5 text-gray-700 transition hover:bg-gray-100 active:scale-95"
+          >
+            {menuAbierto ? <X size={21} /> : <Menu size={21} />}
+          </button>
+        </div>
       </header>
 
       <div className="flex min-h-screen">
@@ -447,6 +458,15 @@ export default function Home() {
                     Administrador
                   </p>
                 </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={cerrarSesion}
+                className="ml-2 flex h-10 items-center gap-2 rounded-xl border border-red-100 px-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+              >
+                <LogOut size={16} />
+                <span>Cerrar sesión</span>
               </button>
             </div>
           </header>
