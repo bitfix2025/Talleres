@@ -1344,7 +1344,7 @@ export default function InventarioPage() {
                             alt={
                               producto.nombre
                             }
-                            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                            className="h-full w-full object-contain p-4 transition duration-300 group-hover:scale-[1.02]"
                           />
                         ) : (
                           <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#e9f8f1] text-[#18a66b]">
@@ -2125,7 +2125,9 @@ export default function InventarioPage() {
               />
               {vistaPreviaEdicion ? (
                 <div className="mt-3 flex items-center gap-3">
-                  <img src={vistaPreviaEdicion} alt="Foto actual del producto" className="h-28 w-28 rounded-xl border border-gray-200 object-cover" />
+                  <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white p-2">
+                    <img src={vistaPreviaEdicion} alt="Foto actual del producto" className="h-full w-full object-contain" />
+                  </div>
                   <p className="text-xs text-gray-500">Esta es la foto actual o la nueva seleccionada. Elegí otra imagen para reemplazarla.</p>
                 </div>
               ) : (
@@ -2196,7 +2198,9 @@ export default function InventarioPage() {
                 <label className="mb-2 block text-xs font-bold text-gray-600">Foto del equipo / producto</label>
                 <input type="file" accept="image/*" onChange={seleccionarFoto} className="block w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm" />
                 {vistaPrevia ? (
-                  <img src={vistaPrevia} alt="Vista previa" className="mt-3 h-40 w-40 rounded-xl object-cover border border-gray-200" />
+                  <div className="mt-3 flex h-40 w-40 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white p-2">
+                    <img src={vistaPrevia} alt="Vista previa" className="h-full w-full object-contain" />
+                  </div>
                 ) : (
                   <p className="mt-2 text-xs text-gray-400">Seleccioná una foto para verla aquí.</p>
                 )}
