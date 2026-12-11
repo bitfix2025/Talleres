@@ -240,26 +240,32 @@ export default function InventarioPage() {
   }, [editado.costo, editado.margen]);
 
   const obtenerSerie = (producto: Producto) => {
-    const texto = [producto.modelo, producto.nombre, producto.marca]
+    const texto = [producto.modelo, producto.nombre, producto.descripcion]
       .filter(Boolean).join(" ");
     const coincidencia = texto.match(/iphone\s*(\d{1,2}|se)(?:\s*(?:mini|plus|pro|max|air|e))?/i);
-    if (coincidencia) return `iPhone ${coincidencia[1].toUpperCase() === "SE" ? "SE" : coincidencia[1]}`;
-    return producto.marca?.trim() || producto.categoria || "Otros";
+    if (!coincidencia) return null;
+    const familia = coincidencia[1].toUpperCase() === "SE" ? "SE" : coincidencia[1];
+    return `iPhone ${familia}`;
   };
 
   const obtenerModelo = (producto: Producto) =>
     producto.modelo?.trim() || producto.nombre.trim();
 
-  const seriesDisponibles = useMemo(
-    () => Array.from(new Set(productos.map(obtenerSerie))).sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
+  const productosIPhone = useMemo(
+    () => productos.filter((producto) => obtenerSerie(producto) !== null),
     [productos]
   );
 
+  const seriesDisponibles = useMemo(
+    () => Array.from(new Set(productosIPhone.map((producto) => obtenerSerie(producto) as string))).sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
+    [productosIPhone]
+  );
+
   const modelosDisponibles = useMemo(
-    () => Array.from(new Set(productos
+    () => Array.from(new Set(productosIPhone
       .filter((producto) => serieActiva === "Todas" || obtenerSerie(producto) === serieActiva)
       .map(obtenerModelo))).sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
-    [productos, serieActiva]
+    [productosIPhone, serieActiva]
   );
 
   const productosFiltrados = useMemo(() => {
@@ -292,10 +298,11 @@ export default function InventarioPage() {
       const coincideCategoria =
         categoriaActiva === "Todas" ||
         producto.categoria === categoriaActiva;
+      const esIPhone = obtenerSerie(producto) !== null;
       const coincideSerie =
-        serieActiva === "Todas" || obtenerSerie(producto) === serieActiva;
+        !esIPhone || serieActiva === "Todas" || obtenerSerie(producto) === serieActiva;
       const coincideModelo =
-        modeloActivo === "Todos" || obtenerModelo(producto) === modeloActivo;
+        !esIPhone || modeloActivo === "Todos" || obtenerModelo(producto) === modeloActivo;
 
       return (
         coincideTexto &&
