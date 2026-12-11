@@ -97,6 +97,8 @@ export default function InventarioPage() {
   const [mensaje, setMensaje] = useState("");
 
   const [busqueda, setBusqueda] = useState("");
+  const [serieActiva, setSerieActiva] = useState("Todas");
+  const [modeloActivo, setModeloActivo] = useState("Todos");
   const [filtro, setFiltro] = useState<
     "TODOS" | "BAJO" | "AGOTADO"
   >("TODOS");
@@ -237,6 +239,29 @@ export default function InventarioPage() {
     );
   }, [editado.costo, editado.margen]);
 
+  const obtenerSerie = (producto: Producto) => {
+    const texto = [producto.modelo, producto.nombre, producto.marca]
+      .filter(Boolean).join(" ");
+    const coincidencia = texto.match(/iphone\s*(\d{1,2}|se)(?:\s*(?:mini|plus|pro|max|air|e))?/i);
+    if (coincidencia) return `iPhone ${coincidencia[1].toUpperCase() === "SE" ? "SE" : coincidencia[1]}`;
+    return producto.marca?.trim() || producto.categoria || "Otros";
+  };
+
+  const obtenerModelo = (producto: Producto) =>
+    producto.modelo?.trim() || producto.nombre.trim();
+
+  const seriesDisponibles = useMemo(
+    () => Array.from(new Set(productos.map(obtenerSerie))).sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
+    [productos]
+  );
+
+  const modelosDisponibles = useMemo(
+    () => Array.from(new Set(productos
+      .filter((producto) => serieActiva === "Todas" || obtenerSerie(producto) === serieActiva)
+      .map(obtenerModelo))).sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
+    [productos, serieActiva]
+  );
+
   const productosFiltrados = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
 
@@ -267,11 +292,17 @@ export default function InventarioPage() {
       const coincideCategoria =
         categoriaActiva === "Todas" ||
         producto.categoria === categoriaActiva;
+      const coincideSerie =
+        serieActiva === "Todas" || obtenerSerie(producto) === serieActiva;
+      const coincideModelo =
+        modeloActivo === "Todos" || obtenerModelo(producto) === modeloActivo;
 
       return (
         coincideTexto &&
         coincideFiltro &&
-        coincideCategoria
+        coincideCategoria &&
+        coincideSerie &&
+        coincideModelo
       );
     });
   }, [
@@ -279,6 +310,8 @@ export default function InventarioPage() {
     busqueda,
     filtro,
     categoriaActiva,
+    serieActiva,
+    modeloActivo,
   ]);
 
   const estadisticas = useMemo(() => {
@@ -1117,9 +1150,28 @@ export default function InventarioPage() {
 
           {/* BUSCADOR Y CATEGORÍAS */}
           <div className="border-b border-gray-100 p-5 sm:p-6">
-            <div className="relative mx-auto max-w-3xl">
-              <Search size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="¿Qué producto estás buscando?" className="h-14 w-full rounded-2xl border border-gray-200 bg-[#f8faf9] pl-12 pr-4 text-base outline-none transition placeholder:text-gray-400 focus:border-[#18a66b] focus:bg-white focus:ring-4 focus:ring-[#18a66b]/10" />
+            <div className="mx-auto max-w-3xl">
+              <label className="mb-2 block text-sm font-bold text-gray-800">Encontrar repuestos</label>
+              <div className="relative">
+                <Search size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar por nombre, código o descripción..." className="h-12 w-full rounded-xl border border-gray-200 bg-[#f8faf9] pl-12 pr-4 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#18a66b] focus:bg-white focus:ring-4 focus:ring-[#18a66b]/10" />
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-gray-600">Seleccioná la serie</label>
+                  <select value={serieActiva} onChange={(event) => { setSerieActiva(event.target.value); setModeloActivo("Todos"); }} className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#18a66b]">
+                    <option value="Todas">Todas las series</option>
+                    {seriesDisponibles.map((serie) => <option key={serie} value={serie}>{serie}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-gray-600">Seleccioná el modelo</label>
+                  <select value={modeloActivo} onChange={(event) => setModeloActivo(event.target.value)} className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#18a66b]" disabled={modelosDisponibles.length === 0}>
+                    <option value="Todos">Todos los modelos</option>
+                    {modelosDisponibles.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                  </select>
+                </div>
+              </div>
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-black text-gray-900">Explorar por categoría</h2>
