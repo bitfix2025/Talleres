@@ -1927,7 +1927,7 @@ export default function VentasPage() {
                           Subtotal
                         </span>
 
-                        <span className="text-right font-bold text-gray-900">{moneda(subtotalVenta)}<span className="block text-[11px] font-medium text-gray-500">{monedaUSD(subtotalVenta / (dolarVenta || 1))}</span></span>
+                        <span className="text-right font-bold text-gray-900">{monedaUSD(subtotalVenta / (dolarVenta || 1))}<span className="block text-[11px] font-medium text-gray-500">{moneda(subtotalVenta)}</span></span>
                       </div>
 
                       <div className="mt-3 flex items-center justify-between text-sm">
@@ -1935,7 +1935,7 @@ export default function VentasPage() {
                           Descuento
                         </span>
 
-                        <span className="text-right font-bold text-gray-900">- {moneda(descuentoNumero)}<span className="block text-[11px] font-medium text-gray-500">- {monedaUSD(descuentoNumero / (dolarVenta || 1))}</span></span>
+                        <span className="text-right font-bold text-gray-900">- {monedaUSD(descuentoNumero / (dolarVenta || 1))}<span className="block text-[11px] font-medium text-gray-500">- {moneda(descuentoNumero)}</span></span>
                       </div>
 
                       <div className="mt-4 border-t border-[#bcebd5] pt-4">
@@ -1945,7 +1945,7 @@ export default function VentasPage() {
                             TOTAL
                           </span>
 
-                          <span className="text-right text-3xl font-black tracking-tight text-[#148f5c]">{moneda(totalVenta)}<span className="mt-1 block text-base font-bold">{monedaUSD(totalVenta / (dolarVenta || 1))}</span></span>
+                          <span className="text-right text-3xl font-black tracking-tight text-[#148f5c]">{monedaUSD(totalVenta / (dolarVenta || 1))}<span className="mt-1 block text-base font-bold">{moneda(totalVenta)}</span></span>
                         </div>
 
                         <div className="mt-3 flex items-center justify-between text-xs">
@@ -1954,9 +1954,7 @@ export default function VentasPage() {
                           </span>
 
                           <span className="font-bold text-[#18a66b]">
-                            {moneda(
-                              gananciaVenta
-                            )}
+                            {monedaUSD(gananciaVenta / (dolarVenta || 1))}<span className="ml-2 text-[11px] font-medium text-gray-500">{moneda(gananciaVenta)}</span>
                           </span>
                         </div>
 
