@@ -3,9 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, RefreshCw, Wallet, Landmark, CreditCard, TrendingUp, TrendingDown, Users, Plus, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useDolarBlue } from "@/lib/useDolarBlue";
 
 const TALLER_ID=1;
 const money=(n:number)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(Number(n)||0);
+const moneyUSD=(n:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(Number(n)||0);
 type Cliente={id:number;nombre:string;telefono:string|null};
 type Movimiento={id:number;tipo:"INGRESO"|"EGRESO";medio:string;monto:number;concepto:string;created_at:string;orden_id?:number|null;orden_compra_id?:number|null;venta_id?:number|null};
 type Cuenta={id:number;cliente_id:number;tipo:"CARGO"|"PAGO";monto:number;concepto:string;medio:string|null;created_at:string;cliente?:{nombre:string}|{nombre:string}[]|null};
@@ -13,6 +15,7 @@ type EquipoVenta={id:number;venta_id:number;cliente_id:number|null;marca:string|
 
 export default function FacturacionPage(){
  const router=useRouter();
+ const dolarVenta=useDolarBlue();
  const [mov,setMov]=useState<Movimiento[]>([]);
  const [cuentas,setCuentas]=useState<Cuenta[]>([]);
  const [clientes,setClientes]=useState<Cliente[]>([]);
@@ -40,7 +43,7 @@ export default function FacturacionPage(){
  // Las ventas antiguas a la implementación de Caja no tenían movimiento asociado.
  // Las sumamos solo cuando no existe ya un movimiento vinculado, para no duplicar ventas nuevas.
  const ventasHistoricasSinCaja=useMemo(()=>ventas.filter(v=>{
-  if(v.estado!=="COMPLETADA")return false;
+  if(["ANULADA","CANCELADA","CANCELADO","ANULADO"].includes(String(v.estado||"").toUpperCase()))return false;
   return !mov.some(m=>Number(m.venta_id)===Number(v.id)||(m.concepto||"").includes("Venta #"+v.id));
  }),[ventas,mov]);
  const medioDeVenta=(medio:string|null)=>{
@@ -53,7 +56,7 @@ export default function FacturacionPage(){
  const saldoMov=(medio:string)=>mov.filter(x=>x.medio===medio).reduce((s,x)=>s+(x.tipo==="INGRESO"?1:-1)*Number(x.monto),0);
  const saldoVentasAntiguas=(medio:string)=>ventasHistoricasSinCaja.filter(v=>medioDeVenta(v.metodo_pago)===medio).reduce((s,v)=>s+Number(v.total||0),0);
  const caja=useMemo(()=>({ef:saldoMov("EFECTIVO")+saldoVentasAntiguas("EFECTIVO"), banco:saldoMov("BANCO")+saldoVentasAntiguas("BANCO"), mp:saldoMov("MERCADO_PAGO")+saldoVentasAntiguas("MERCADO_PAGO")}),[mov,ventasHistoricasSinCaja]);
- const usdt=saldoMov("USDT")+saldoVentasAntiguas("USDT"); const disponible=caja.ef+caja.banco+caja.mp+usdt;
+ const usdt=saldoMov("USDT")+saldoVentasAntiguas("USDT"); const disponible=caja.ef+caja.banco+caja.mp; const disponibleUSD=dolarVenta>0?(disponible/dolarVenta)+usdt:0;
  const reparacionesCobradas=useMemo(()=>mov.filter(x=>x.tipo==="INGRESO"&&x.orden_id!=null),[mov]); const totalReparaciones=reparacionesCobradas.reduce((s,x)=>s+Number(x.monto||0),0); const ordenesConPago=new Set(reparacionesCobradas.map(x=>x.orden_id)).size;
  const comprasPagadas=useMemo(()=>mov.filter(x=>x.tipo==="EGRESO"&&x.orden_compra_id!=null),[mov]); const totalComprasPagadas=comprasPagadas.reduce((s,x)=>s+Number(x.monto||0),0);
  const deudas=useMemo(()=>{const m=new Map<number,{nombre:string;debe:number}>();cuentas.forEach(x=>{const id=x.cliente_id;const nombre=Array.isArray(x.cliente)?(x.cliente[0]?.nombre||"Cliente"):(x.cliente?.nombre||"Cliente");const z=m.get(id)||{nombre,debe:0};z.debe+=x.tipo==="CARGO"?Number(x.monto):-Number(x.monto);m.set(id,z)});return [...m.entries()].map(([id,v])=>({id,...v})).filter(x=>x.debe>0.009).sort((a,b)=>b.debe-a.debe)},[cuentas]);
@@ -66,12 +69,13 @@ export default function FacturacionPage(){
   <section className="mb-4 overflow-hidden rounded-xl border bg-white shadow-sm">
    <div className="grid grid-cols-2 divide-x divide-y sm:grid-cols-5 sm:divide-y-0">
     {[[Wallet,"Efectivo",caja.ef],[Landmark,"Banco",caja.banco],[CreditCard,"Mercado Pago",caja.mp],[Wallet,"USDT",usdt],[TrendingUp,"Disponible",disponible]].map(([Icon,label,value]:any)=>
-      <div key={label} className="flex min-h-[68px] items-center gap-2.5 px-3 py-2.5">
+      <div key={label} className="flex min-h-[76px] items-center gap-2.5 px-3 py-2.5">
        <Icon size={16} className="shrink-0 text-emerald-700"/>
-       <div className="min-w-0"><p className="truncate text-[11px] font-bold text-gray-500">{label}</p><p className={`text-base font-black ${label==="Disponible"?"text-[#18a66b]":"text-gray-900"}`}>{money(value)}</p></div>
+       <div className="min-w-0"><p className="truncate text-[11px] font-bold text-gray-500">{label}</p><p className={`text-base font-black ${label==="Disponible"?"text-[#18a66b]":"text-gray-900"}`}>{label==="USDT"?moneyUSD(value):money(value)}</p><p className="text-[10px] font-semibold text-gray-500">{label==="USDT"?money(value*dolarVenta):(dolarVenta>0?moneyUSD(Number(value)/dolarVenta):"USD no disponible")}</p></div>
       </div>
     )}
    </div>
+   <div className="border-t bg-[#f8fcfa] px-3 py-2 text-right text-[11px] font-semibold text-gray-500">Disponible total: {money(disponible)} {dolarVenta>0?"· "+moneyUSD(disponibleUSD):"· USD no disponible"} (USDT incluido en equivalencia USD)</div>
   </section>
   <div className="mt-5 flex flex-wrap gap-3"><button onClick={()=>{setForm({...form,tipo:"INGRESO"});setModal("mov")}} className="rounded-xl bg-[#18a66b] px-5 py-3 font-black text-white"><Plus size={17} className="mr-2 inline"/>Registrar ingreso</button><button onClick={()=>{setForm({...form,tipo:"EGRESO"});setModal("mov")}} className="rounded-xl border bg-white px-5 py-3 font-black text-gray-700"><TrendingDown size={17} className="mr-2 inline"/>Registrar egreso</button><button onClick={()=>{setForm({...form,tipo:"EGRESO"});setModal("cuenta")}} className="rounded-xl border bg-white px-5 py-3 font-black text-gray-700"><Users size={17} className="mr-2 inline"/>Cargar deuda</button><button onClick={()=>{setForm({...form,tipo:"INGRESO"});setModal("cuenta")}} className="rounded-xl border bg-white px-5 py-3 font-black text-gray-700"><Wallet size={17} className="mr-2 inline"/>Registrar pago</button></div>
   <div className="mt-6 grid gap-5 lg:grid-cols-[1.15fr_.85fr]">
