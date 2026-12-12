@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 const TALLER_ID=1;
 const money=(n:number)=>new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(Number(n)||0);
 type Cliente={id:number;nombre:string;telefono:string|null};
-type Movimiento={id:number;tipo:"INGRESO"|"EGRESO";medio:string;monto:number;concepto:string;created_at:string;orden_id?:number|null;orden_compra_id?:number|null};
+type Movimiento={id:number;tipo:"INGRESO"|"EGRESO";medio:string;monto:number;concepto:string;created_at:string;orden_id?:number|null;orden_compra_id?:number|null;venta_id?:number|null};
 type Cuenta={id:number;cliente_id:number;tipo:"CARGO"|"PAGO";monto:number;concepto:string;medio:string|null;created_at:string;cliente?:{nombre:string}|{nombre:string}[]|null};
 type EquipoVenta={id:number;venta_id:number;cliente_id:number|null;marca:string|null;modelo:string|null;capacidad:string|null;color:string|null;imei:string|null;salud_bateria:number|null;condicion:string|null;garantia_dias:number|null;costo_usd:number;precio_usd:number;ganancia_usd:number;observaciones:string|null;fotos:string[]|null};
 
@@ -37,8 +37,23 @@ export default function FacturacionPage(){
   setLoading(false);
  };
  useEffect(()=>{cargar()},[]);
- const caja=useMemo(()=>({ef:mov.filter(x=>x.medio==="EFECTIVO").reduce((s,x)=>s+(x.tipo==="INGRESO"?1:-1)*Number(x.monto),0), banco:mov.filter(x=>x.medio==="BANCO").reduce((s,x)=>s+(x.tipo==="INGRESO"?1:-1)*Number(x.monto),0), mp:mov.filter(x=>x.medio==="MERCADO_PAGO").reduce((s,x)=>s+(x.tipo==="INGRESO"?1:-1)*Number(x.monto),0)}),[mov]);
- const usdt=mov.filter(x=>x.medio==="USDT").reduce((s,x)=>s+(x.tipo==="INGRESO"?1:-1)*Number(x.monto),0); const disponible=caja.ef+caja.banco+caja.mp+usdt;
+ // Las ventas antiguas a la implementación de Caja no tenían movimiento asociado.
+ // Las sumamos solo cuando no existe ya un movimiento vinculado, para no duplicar ventas nuevas.
+ const ventasHistoricasSinCaja=useMemo(()=>ventas.filter(v=>{
+  if(v.estado!=="COMPLETADA")return false;
+  return !mov.some(m=>Number(m.venta_id)===Number(v.id)||(m.concepto||"").includes("Venta #"+v.id));
+ }),[ventas,mov]);
+ const medioDeVenta=(medio:string|null)=>{
+  const m=String(medio||"").toUpperCase();
+  if(m==="TRANSFERENCIA"||m==="BANCO")return "BANCO";
+  if(m==="MERCADO_PAGO"||m==="MERCADO PAGO")return "MERCADO_PAGO";
+  if(m==="USDT")return "USDT";
+  return "EFECTIVO";
+ };
+ const saldoMov=(medio:string)=>mov.filter(x=>x.medio===medio).reduce((s,x)=>s+(x.tipo==="INGRESO"?1:-1)*Number(x.monto),0);
+ const saldoVentasAntiguas=(medio:string)=>ventasHistoricasSinCaja.filter(v=>medioDeVenta(v.metodo_pago)===medio).reduce((s,v)=>s+Number(v.total||0),0);
+ const caja=useMemo(()=>({ef:saldoMov("EFECTIVO")+saldoVentasAntiguas("EFECTIVO"), banco:saldoMov("BANCO")+saldoVentasAntiguas("BANCO"), mp:saldoMov("MERCADO_PAGO")+saldoVentasAntiguas("MERCADO_PAGO")}),[mov,ventasHistoricasSinCaja]);
+ const usdt=saldoMov("USDT")+saldoVentasAntiguas("USDT"); const disponible=caja.ef+caja.banco+caja.mp+usdt;
  const reparacionesCobradas=useMemo(()=>mov.filter(x=>x.tipo==="INGRESO"&&x.orden_id!=null),[mov]); const totalReparaciones=reparacionesCobradas.reduce((s,x)=>s+Number(x.monto||0),0); const ordenesConPago=new Set(reparacionesCobradas.map(x=>x.orden_id)).size;
  const comprasPagadas=useMemo(()=>mov.filter(x=>x.tipo==="EGRESO"&&x.orden_compra_id!=null),[mov]); const totalComprasPagadas=comprasPagadas.reduce((s,x)=>s+Number(x.monto||0),0);
  const deudas=useMemo(()=>{const m=new Map<number,{nombre:string;debe:number}>();cuentas.forEach(x=>{const id=x.cliente_id;const nombre=Array.isArray(x.cliente)?(x.cliente[0]?.nombre||"Cliente"):(x.cliente?.nombre||"Cliente");const z=m.get(id)||{nombre,debe:0};z.debe+=x.tipo==="CARGO"?Number(x.monto):-Number(x.monto);m.set(id,z)});return [...m.entries()].map(([id,v])=>({id,...v})).filter(x=>x.debe>0.009).sort((a,b)=>b.debe-a.debe)},[cuentas]);
