@@ -13,7 +13,7 @@ type Item={cantidad:number;precio_unitario:number|null};
 type Pago={monto:number|null;monto_usd:number|null;metodo_pago:string|null;fecha_pago:string};
 
 const normal=(v:string|null|undefined)=>(v||"").toUpperCase().replaceAll("_"," ");
-const estadoTexto=(v:string)=>{const x=normal(v);if(x==="FUNCIONA")return"OK";if(x==="NO FUNCIONA")return"NO FUNCIONA";if(x==="NO PROBADO")return"NO PROBADO";return v};
+const estadoTexto=(v:string)=>{const x=normal(v);if(x==="FUNCIONA")return"DE ACUERDO";if(x==="NO FUNCIONA")return"DEFECTUOSO";if(x==="NO PROBADO")return"NO PROBADO";return v};
 const fecha=(v:string|null)=>v?new Date(v).toLocaleString("es-AR",{dateStyle:"medium",timeStyle:"short"}):"-";
 
 export default function ComprobanteRecepcion(){
