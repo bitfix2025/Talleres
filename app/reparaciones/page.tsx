@@ -372,11 +372,11 @@ export default function ReparacionesPage() {
             </p>
 
             <h1 className="text-2xl font-bold tracking-tight text-gray-950 md:text-3xl">
-              Órdenes de reparación
+              Tablero de reparación
             </h1>
 
             <p className="mt-2 text-sm text-gray-500">
-              Gestiona todos los iPhone que ingresan al taller.
+              Visualiza y organiza cada reparación según su etapa de trabajo.
             </p>
           </div>
 
@@ -573,7 +573,7 @@ export default function ReparacionesPage() {
             LISTADO
         ====================================== */}
 
-        <div className="mt-6 overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
+        <div className="mt-6 rounded-2xl border border-gray-200/80 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
 
           <div className="flex flex-col gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:justify-between">
 
@@ -694,62 +694,112 @@ export default function ReparacionesPage() {
               </div>
             )}
 
-          {/* REPARACIONES */}
+          {/* TABLERO KANBAN */}
           {!cargando && ordenesFiltradas.length > 0 && (
             <div className="p-4 md:p-5">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {ordenesFiltradas.map((orden) => (
-                  <button
-                    key={orden.id}
-                    type="button"
-                    onClick={() => abrirOrden(orden.id)}
-                    className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-green-200 hover:shadow-lg"
-                  >
-                    <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-green-500 to-emerald-300 opacity-0 transition group-hover:opacity-100" />
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-green-50 text-green-700">
-                          <Smartphone size={20} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-gray-950">
-                            {orden.equipo?.modelo || "iPhone"}
-                          </p>
-                          <p className="mt-0.5 text-xs text-gray-400">
-                            Orden #{String(orden.id).padStart(4, "0")}
-                          </p>
-                        </div>
-                      </div>
-                      <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold ${estadoClase(orden.estado)}`}>
-                        {estadoTexto(orden.estado)}
-                      </span>
-                    </div>
-
-                    <div className="mt-4 rounded-xl bg-gray-50 p-3">
-                      <div className="flex items-center gap-2">
-                        <User size={15} className="text-gray-400" />
-                        <p className="truncate text-sm font-semibold text-gray-800">
-                          {orden.cliente?.nombre || "Sin cliente"}
-                        </p>
-                      </div>
-                      <p className="mt-2 line-clamp-2 text-xs leading-5 text-gray-500">
-                        {orden.falla_reportada || "Sin problema indicado"}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
-                      <div className="flex items-center gap-2 text-xs text-gray-400">
-                        <Clock3 size={14} />
-                        {formatearFecha(orden.created_at)}
-                      </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-green-700">
-                        Ver reparación
-                        <ChevronRight size={15} className="transition-transform group-hover:translate-x-0.5" />
-                      </span>
-                    </div>
-                  </button>
-                ))}
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">Flujo de reparaciones</h3>
+                  <p className="mt-1 text-xs text-gray-400">Cada tarjeta muestra el equipo, cliente y problema informado.</p>
+                </div>
+                <span className="rounded-lg bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
+                  {ordenesFiltradas.length} órdenes en vista
+                </span>
               </div>
+
+              <div className="overflow-x-auto pb-3">
+                <div className="flex w-max items-start gap-4">
+                  {ESTADOS.map((estado) => {
+                    const tarjetas = ordenesFiltradas.filter(
+                      (orden) => normalizar(orden.estado || "") === normalizar(estado)
+                    );
+                    return (
+                      <section
+                        key={estado}
+                        className="w-[285px] shrink-0 overflow-hidden rounded-2xl border border-gray-200 bg-[#f8faf9]"
+                      >
+                        <div className="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                              normalizar(estado) === "recibido" ? "bg-blue-500" :
+                              normalizar(estado) === "diagnostico" ? "bg-violet-500" :
+                              normalizar(estado) === "presupuestado" ? "bg-amber-500" :
+                              normalizar(estado) === "esperando aprobacion" ? "bg-orange-500" :
+                              normalizar(estado) === "aprobado" ? "bg-emerald-500" :
+                              normalizar(estado) === "en reparacion" ? "bg-indigo-500" :
+                              normalizar(estado) === "listo para entregar" ? "bg-green-600" :
+                              normalizar(estado) === "entregado" ? "bg-gray-400" : "bg-red-500"
+                            }`} />
+                            <h4 className="truncate text-xs font-bold uppercase tracking-wide text-gray-700">{estadoTexto(estado)}</h4>
+                          </div>
+                          <span className="ml-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-gray-100 px-2 text-xs font-bold tabular-nums text-gray-600">
+                            {tarjetas.length}
+                          </span>
+                        </div>
+
+                        <div className="flex min-h-[190px] flex-col gap-3 p-3">
+                          {tarjetas.length === 0 ? (
+                            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white/70 px-3 py-8 text-center text-xs text-gray-400">
+                              Sin órdenes en esta etapa
+                            </div>
+                          ) : (
+                            tarjetas.map((orden) => (
+                              <button
+                                key={orden.id}
+                                type="button"
+                                onClick={() => abrirOrden(orden.id)}
+                                className="group w-full rounded-xl border border-gray-200 bg-white p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-green-300 hover:shadow-md"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="text-[11px] font-bold tracking-wide text-gray-400">
+                                    #{String(orden.id).padStart(4, "0")}
+                                  </span>
+                                  <span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${
+                                    estadoClase(orden.estado)
+                                  }`}>
+                                    {estadoTexto(orden.estado)}
+                                  </span>
+                                </div>
+
+                                <div className="mt-3 flex items-center gap-2.5">
+                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-700">
+                                    <Smartphone size={18} />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-bold text-gray-900">
+                                      {orden.equipo?.marca || "Equipo"} {orden.equipo?.modelo || ""}
+                                    </p>
+                                    <p className="mt-0.5 truncate text-xs text-gray-400">
+                                      {orden.cliente?.nombre || "Sin cliente"}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="mt-3 rounded-lg bg-gray-50 px-3 py-2.5">
+                                  <p className="line-clamp-2 text-xs leading-5 text-gray-600">
+                                    {orden.falla_reportada || "Sin problema indicado"}
+                                  </p>
+                                </div>
+
+                                <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2.5">
+                                  <span className="flex items-center gap-1.5 text-[11px] text-gray-400">
+                                    <Clock3 size={12} />
+                                    {formatearFecha(orden.created_at)}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-green-700">
+                                    Abrir <ChevronRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                                  </span>
+                                </div>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="mt-2 text-[11px] text-gray-400">Deslizá horizontalmente para recorrer todas las etapas. Seleccioná una tarjeta para abrir la orden.</p>
             </div>
           )}
 
