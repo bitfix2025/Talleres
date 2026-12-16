@@ -25,188 +25,99 @@ type FotoRecepcion = {
 };
 
 const ITEMS: ItemChecklist[] = [
-  {
-    id: "pantalla",
-    categoria: "Estado físico",
-    prueba: "Pantalla",
-    opciones: [
-      { texto: "Sin daños", estado: "FUNCIONA" },
-      { texto: "Rayada", estado: "NO_FUNCIONA" },
-      { texto: "Rota", estado: "NO_FUNCIONA" },
-      { texto: "Manchas", estado: "NO_FUNCIONA" },
-      { texto: "No enciende", estado: "NO_FUNCIONA" },
-    ],
-  },
-  {
-    id: "vidrio_trasero",
-    categoria: "Estado físico",
-    prueba: "Vidrio trasero",
-    opciones: [
-      { texto: "Sin daños", estado: "FUNCIONA" },
-      { texto: "Rayado", estado: "NO_FUNCIONA" },
-      { texto: "Roto", estado: "NO_FUNCIONA" },
-    ],
-  },
-  {
-    id: "marco_chasis",
-    categoria: "Estado físico",
-    prueba: "Marco / chasis",
-    opciones: [
-      { texto: "Sin daños", estado: "FUNCIONA" },
-      { texto: "Golpes", estado: "NO_FUNCIONA" },
-      { texto: "Rayones", estado: "NO_FUNCIONA" },
-      { texto: "Doblado", estado: "NO_FUNCIONA" },
-    ],
-  },
-  {
-    id: "camaras",
-    categoria: "Estado físico",
-    prueba: "Cámaras",
-    opciones: [
-      { texto: "Sin daños visibles", estado: "FUNCIONA" },
-      { texto: "Vidrio roto", estado: "NO_FUNCIONA" },
-      { texto: "Lente rayado", estado: "NO_FUNCIONA" },
-    ],
-  },
-  {
-    id: "encendido",
-    categoria: "Pruebas funcionales",
-    prueba: "Encendido",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "No funciona", estado: "NO_FUNCIONA" },
-    ],
-  },
-  {
-    id: "face_id",
-    categoria: "Pruebas funcionales",
-    prueba: "Face ID",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "No funciona", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "touch",
-    categoria: "Pruebas funcionales",
-    prueba: "Touch / táctil",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "carga",
-    categoria: "Pruebas funcionales",
-    prueba: "Carga",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "camara_trasera",
-    categoria: "Pruebas funcionales",
-    prueba: "Cámara trasera",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "camara_frontal",
-    categoria: "Pruebas funcionales",
-    prueba: "Cámara frontal",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "microfono",
-    categoria: "Pruebas funcionales",
-    prueba: "Micrófono",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "altavoz",
-    categoria: "Pruebas funcionales",
-    prueba: "Altavoz",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "auricular",
-    categoria: "Pruebas funcionales",
-    prueba: "Auricular",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "vibracion",
-    categoria: "Pruebas funcionales",
-    prueba: "Vibración",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "wifi",
-    categoria: "Conectividad",
-    prueba: "Wi-Fi",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "bluetooth",
-    categoria: "Conectividad",
-    prueba: "Bluetooth",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "red_movil",
-    categoria: "Conectividad",
-    prueba: "Red móvil",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
-  {
-    id: "gps",
-    categoria: "Conectividad",
-    prueba: "GPS",
-    opciones: [
-      { texto: "Funciona", estado: "FUNCIONA" },
-      { texto: "Falla", estado: "NO_FUNCIONA" },
-      { texto: "No probado", estado: "NO_PROBADO" },
-    ],
-  },
+  { id: "pantalla", categoria: "Estado físico", prueba: "Estado físico de pantalla", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "vidrio_trasero", categoria: "Estado físico", prueba: "Vidrio trasero", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "marco_chasis", categoria: "Estado físico", prueba: "Marco / chasis", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "cristales_camaras", categoria: "Estado físico", prueba: "Cristales de cámaras", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "imagen_pantalla", categoria: "Pruebas funcionales", prueba: "Imagen y colores de pantalla", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "touch", categoria: "Pruebas funcionales", prueba: "Táctil completo", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "brillo", categoria: "Pruebas funcionales", prueba: "Brillo y brillo automático", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "true_tone", categoria: "Pruebas funcionales", prueba: "True Tone (si corresponde)", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "face_id", categoria: "Pruebas funcionales", prueba: "Face ID / biometría", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "camara_trasera", categoria: "Pruebas funcionales", prueba: "Cámara trasera, enfoque y zoom", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "camara_frontal", categoria: "Pruebas funcionales", prueba: "Cámara frontal", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "flash", categoria: "Pruebas funcionales", prueba: "Flash", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "video", categoria: "Pruebas funcionales", prueba: "Grabación de video", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "microfono_inferior", categoria: "Pruebas funcionales", prueba: "Micrófono inferior", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "microfono_frontal", categoria: "Pruebas funcionales", prueba: "Micrófono frontal", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "microfono_trasero", categoria: "Pruebas funcionales", prueba: "Micrófono trasero", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "altavoz", categoria: "Pruebas funcionales", prueba: "Altavoz inferior", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "auricular", categoria: "Pruebas funcionales", prueba: "Auricular de llamadas", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "proximidad", categoria: "Pruebas funcionales", prueba: "Sensor de proximidad", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "luz_ambiental", categoria: "Pruebas funcionales", prueba: "Sensor de luz ambiental", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "vibracion", categoria: "Pruebas funcionales", prueba: "Vibración / Taptic Engine", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "boton_lateral", categoria: "Pruebas funcionales", prueba: "Botón lateral / encendido", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "botones_volumen", categoria: "Pruebas funcionales", prueba: "Botones de volumen", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "silencio_accion", categoria: "Pruebas funcionales", prueba: "Silencio / botón de acción", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "carga", categoria: "Pruebas funcionales", prueba: "Conector de carga", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "carga_inalambrica", categoria: "Pruebas funcionales", prueba: "Carga inalámbrica (modelos compatibles)", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "bateria", categoria: "Pruebas funcionales", prueba: "Estado y reconocimiento de batería", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "wifi", categoria: "Conectividad", prueba: "Wi-Fi", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "bluetooth", categoria: "Conectividad", prueba: "Bluetooth", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "red_movil", categoria: "Conectividad", prueba: "Red móvil y señal", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
+  { id: "datos_moviles", categoria: "Conectividad", prueba: "Datos móviles", opciones: [
+    { texto: "De acuerdo", estado: "FUNCIONA" }, { texto: "Defectuoso", estado: "NO_FUNCIONA" }, { texto: "No probado", estado: "NO_PROBADO" },
+  ]},
 ];
 
 const CATEGORIAS = [
@@ -987,7 +898,7 @@ export default function ChecklistPage() {
   const guardarChecklist = async () => {
     if (bloqueado) {
       setMensaje(
-        "Este checklist ya está cerrado."
+        "Estas comprobaciones ya están cerradas."
       );
       return;
     }
@@ -1040,7 +951,7 @@ export default function ChecklistPage() {
         await cargarFotos();
 
         setMensaje(
-          "Este checklist ya fue cerrado."
+          "Estas comprobaciones ya fueron cerradas."
         );
 
         return;
@@ -1332,7 +1243,7 @@ export default function ChecklistPage() {
 
       setPrevisualizaciones({});
 
-      setMensaje("Checklist guardado y cerrado correctamente.");
+      setMensaje("Comprobaciones previas guardadas y cerradas correctamente.");
       router.replace(`/reparaciones/${ordenId}`);
     } catch (error: any) {
       console.error(
@@ -1412,17 +1323,17 @@ export default function ChecklistPage() {
                 </p>
 
                 <h1 className="mt-2 text-3xl font-bold tracking-tight text-gray-950">
-                  Checklist de recepción
+                  Comprobaciones previas – iPhone
                 </h1>
 
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-                  Comprueba el estado físico y funcional del equipo antes de comenzar la reparación.
+                  Registrá el estado físico y comprobá las funciones del iPhone antes de comenzar la reparación.
                 </p>
               </div>
 
               {bloqueado ? (
                 <span className="inline-flex w-fit items-center gap-2 rounded-full border border-green-200 bg-green-50 px-4 py-2 text-xs font-bold text-green-700">
-                  🔒 CHECKLIST CERRADO
+                  🔒 COMPROBACIONES CERRADAS
                 </span>
               ) : (
                 <span className="inline-flex w-fit rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700">
@@ -1438,7 +1349,7 @@ export default function ChecklistPage() {
             {bloqueado && (
               <div className="mb-8 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4">
                 <p className="text-sm font-bold text-amber-800">
-                  Checklist de recepción cerrado
+                  Comprobaciones previas cerradas
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-amber-700">
@@ -2052,7 +1963,7 @@ export default function ChecklistPage() {
                     >
                       {guardando
                         ? "Guardando recepción..."
-                        : "Guardar y cerrar recepción"}
+                        : "Guardar comprobaciones"}
                     </button>
                   )}
 
