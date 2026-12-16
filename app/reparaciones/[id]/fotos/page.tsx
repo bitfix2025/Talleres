@@ -1083,7 +1083,7 @@ export default function ChecklistPage() {
             {bloqueado && (
               <div className="mb-8 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4">
                 <p className="text-sm font-bold text-amber-800">
-                  Checklist de recepción cerrado
+                  Comprobaciones previas cerradas
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-amber-700">
@@ -1095,7 +1095,7 @@ export default function ChecklistPage() {
             {cargando ? (
               <div className="flex min-h-[300px] items-center justify-center">
                 <p className="text-sm font-semibold text-gray-500">
-                  Cargando checklist...
+                  Cargando comprobaciones previas...
                 </p>
               </div>
             ) : (
